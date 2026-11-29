@@ -7,7 +7,7 @@
 
 ---
 
-## 🧭 Executive Summary of Project Phases
+##  Executive Summary of Project Phases
 
 To satisfy software engineering best practices and the course requirements of Mr. Henzon Paul Dionsay, the 13-week development schedule is organized into **5 High-Impact Phases**. This structure accounts for the completed Web System, the active cross-platform porting to Windows Desktop and Android Mobile using **VS Code Built-in Port Forwarding (Dev Tunnels)**, and the remaining sprint leading to the **final defense in the 2nd week of December**:
 
@@ -21,7 +21,7 @@ To satisfy software engineering best practices and the course requirements of Mr
 
 ---
 
-## 🛠️ How to Set Up "GitHub Projects" Based on Phases
+##  How to Set Up "GitHub Projects" Based on Phases
 
 Follow these exact steps in GitHub to set up or update your Phase-based Project Board:
 
@@ -52,7 +52,7 @@ Follow these exact steps in GitHub to set up or update your Phase-based Project 
 
 ---
 
-## 🌐 Networking Architecture: VS Code Built-in Port Forwarding (Dev Tunnels)
+##  Networking Architecture: VS Code Built-in Port Forwarding (Dev Tunnels)
 
 Because Cloud Hosting is out of scope in the project proposal and your backend runs on `http://localhost:5000` (Node.js + PostgreSQL), **Mr. Dionsay requires Port Forwarding** so external physical mobile devices (Android) can communicate with your local machine.
 
@@ -109,7 +109,7 @@ Because Cloud Hosting is out of scope in the project proposal and your backend r
 
 ---
 
-## 📌 Phase-Based GitHub Issue Epics (Ready to Copy-Paste)
+##  Phase-Based GitHub Issue Epics (Ready to Copy-Paste)
 
 ---
 
@@ -126,10 +126,10 @@ Because Cloud Hosting is out of scope in the project proposal and your backend r
 **Status:** Completed (100%)  
 **Package Reference:** `MediRemind_Deliverables_Week_1_and_2/`
 
-## 🎯 Phase Objectives
+##  Phase Objectives
 Establish foundational engineering architecture, system specifications, database model, API contracts, interactive UI prototypes, and QA framework.
 
-## 📋 Deliverables & Verification Checklist
+##  Deliverables & Verification Checklist
 - [x] **Project Repository & Branching Strategy:** Established `main`, `develop`, and `feature/*` branches (Jerold)
 - [x] **Software Requirements Specification (SRS):** Documented 8 Functional and 5 Non-Functional requirements (Jerold & Nove)
 - [x] **Work Breakdown Structure (WBS) & RACI Matrix:** Formulated task distribution and team accountability (Jerold)
@@ -140,7 +140,7 @@ Establish foundational engineering architecture, system specifications, database
 - [x] **UI Wireframes & Interactive Prototype:** Mid-fidelity wireframes and clickable prototype (Jibson)
 - [x] **QA Test Plan:** Formalized test plan with 11 test cases (Nove)
 
-## ✅ Phase 1 Acceptance Sign-Off
+##  Phase 1 Acceptance Sign-Off
 - [x] Architectural design review signed and approved
 - [x] Database schema executes without syntax or foreign key errors
 - [x] Interactive prototype successfully verified by team and instructor
@@ -148,7 +148,7 @@ Establish foundational engineering architecture, system specifications, database
 
 ---
 
-### 🔵 Phase 2: Core Backend Services & Web Management System
+###  Phase 2: Core Backend Services & Web Management System
 - **Issue Title:** `[PHASE 2] Core Backend Services & Web Management System (Weeks 3–6)`
 - **Assignees:** Francis John Empil, Jibson Cabilin, Nove Calasang, Jerold Sodusta
 - **Labels:** `epic`, `phase-2`, `backend`, `frontend`, `status: completed`
@@ -156,15 +156,15 @@ Establish foundational engineering architecture, system specifications, database
 - **Status:** **Closed / Completed (100%)**
 
 ```markdown
-# 🔵 Phase 2: Core Backend Services & Web Management System
+#  Phase 2: Core Backend Services & Web Management System
 **Timeline:** Weeks 3 – 6  
 **Status:** Completed (100%)  
 **Deliverables Reference:** Web Client & Backend Integration
 
-## 🎯 Phase Objectives
+##  Phase Objectives
 Implement production-grade authentication, build the complete medication management system, create the web-based management client, and connect all screens to the live PostgreSQL backend.
 
-## 📋 Deliverables & Verification Checklist
+##  Deliverables & Verification Checklist
 
 ### 1. Authentication Subsystem (Weeks 3–4)
 - [x] **Bcrypt Password Hashing:** Salt rounds >= 10 for all stored passwords (Francis)
@@ -186,7 +186,7 @@ Implement production-grade authentication, build the complete medication managem
 - [x] **Feedback Notifications:** Implemented client-side toast notifications for all operations
 - [x] **Web System Demonstration:** Full web-based system verified and ready for multi-device porting
 
-## ✅ Phase 2 Acceptance Sign-Off
+##  Phase 2 Acceptance Sign-Off
 - [x] Authentication tokens securely isolate user accounts
 - [x] Full CRUD operations persist directly to PostgreSQL database
 - [x] Web client performs smoothly with 0 open critical defects
@@ -194,7 +194,7 @@ Implement production-grade authentication, build the complete medication managem
 
 ---
 
-### 🟠 Phase 3: Cross-Platform Expansion & VS Code Port Forwarding
+###  Phase 3: Cross-Platform Expansion & VS Code Port Forwarding
 - **Issue Title:** `[PHASE 3] Cross-Platform Expansion — Desktop & Mobile with VS Code Port Forwarding (Weeks 7–9)`
 - **Assignees:** Jibson Cabilin, Francis John Empil, Nove Calasang, Jerold Sodusta
 - **Labels:** `epic`, `phase-3`, `frontend`, `backend`, `status: in-progress`
@@ -202,15 +202,15 @@ Implement production-grade authentication, build the complete medication managem
 - **Status:** **Active / Current Sprint (10% Completed)**
 
 ```markdown
-# 🟠 Phase 3: Cross-Platform Expansion — Desktop & Mobile with VS Code Port Forwarding
+#  Phase 3: Cross-Platform Expansion — Desktop & Mobile with VS Code Port Forwarding
 **Timeline:** Weeks 7 – 9  
 **Status:** In Progress (Current Sprint — 10% Completed)  
 **Requirement Focus:** Cross-Device Networking & Flutter Multi-Platform Builds
 
-## 🎯 Phase Objectives
+##  Phase Objectives
 Port the verified web codebase to Windows Desktop and Android Mobile environments, adapt UI layouts for desktop windows and mobile touchscreens, and configure **VS Code Built-in Port Forwarding (Dev Tunnels)** so physical mobile devices seamlessly access the local Node.js + PostgreSQL backend.
 
-## 📋 Deliverables & Verification Checklist
+##  Deliverables & Verification Checklist
 
 ### 1. Windows Desktop Application Build (Week 7)
 - [ ] **Desktop Build Setup:** Configure Flutter Windows Desktop target (`flutter config --enable-windows-desktop`) (Jibson)
@@ -231,7 +231,7 @@ Port the verified web codebase to Windows Desktop and Android Mobile environment
 - [x] **Cross-Device Sync Verification:** Add medicine on Web/Desktop and immediately view it on the Android phone (All Team)
 - [x] **Port Forwarding Documentation:** Document the VS Code Dev Tunnel reproduction steps for Mr. Dionsay (Jerold)
 
-## ✅ Phase 3 Acceptance Sign-Off
+##  Phase 3 Acceptance Sign-Off
 - [x] Windows Desktop client runs and operates against local backend
 - [x] Physical Android phone communicates with backend via VS Code Dev Tunnel
 - [x] Prescriptions created on one platform reflect immediately across all other devices
@@ -251,10 +251,10 @@ Port the verified web codebase to Windows Desktop and Android Mobile environment
 **Timeline:** Weeks 10 – 11  
 **Status:** Planned  
 
-## 🎯 Phase Objectives
+##  Phase Objectives
 Deploy scheduled local alarm notifications on Android and Desktop devices, implement one-tap dose logging actions (Taken, Skipped, Snoozed) with automatic inventory decrement, and compute 7-day adherence statistics.
 
-## 📋 Deliverables & Verification Checklist
+##  Deliverables & Verification Checklist
 
 ### 1. Scheduled Local Notifications (Week 10)
 - [ ] **Plugin Setup:** Integrate `flutter_local_notifications` for Android & Desktop (Jibson)
@@ -269,7 +269,7 @@ Deploy scheduled local alarm notifications on Android and Desktop devices, imple
 - [ ] **7-Day Adherence Percentage:** Visual progress ring displaying compliance score `(taken / scheduled) * 100` (Jibson)
 - [ ] **Dose History Audit:** Verify audit logging and stock synchronization accuracy (Nove)
 
-## ✅ Phase 4 Acceptance Sign-Off
+##  Phase 4 Acceptance Sign-Off
 - [ ] Notifications trigger on physical Android device at scheduled dose times
 - [ ] Marking dose as Taken updates dose history and decrements pill stock in PostgreSQL
 - [ ] Adherence score renders correctly across mobile and desktop
@@ -289,10 +289,10 @@ Deploy scheduled local alarm notifications on Android and Desktop devices, imple
 **Timeline:** Weeks 12 – 13  
 **Status:** Planned (Final Defense Sprint)  
 
-## 🎯 Phase Objectives
+##  Phase Objectives
 Execute complete cross-platform regression testing, compile the final User Manual with multi-device screenshots, prepare the live defense setup using VS Code Port Forwarding, and present the final system defense before Mr. Henzon Paul Dionsay.
 
-## 📋 Deliverables & Verification Checklist
+##  Deliverables & Verification Checklist
 
 ### 1. Cross-Platform Regression & User Manual (Week 12)
 - [ ] **Full Regression Suite:** Execute test cases across Web, Windows Desktop, and Android Mobile (Nove)
