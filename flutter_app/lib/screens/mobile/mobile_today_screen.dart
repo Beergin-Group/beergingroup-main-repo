@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/medicine_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 
 class MobileTodayScreen extends StatelessWidget {
   const MobileTodayScreen({super.key});
@@ -29,6 +30,22 @@ class MobileTodayScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active_rounded, color: Color(0xFF0D9488), size: 22),
+            tooltip: 'Trigger Test Dose Notification (Task 4.1)',
+            onPressed: () async {
+              await NotificationService.showTestDoseReminder();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('🔔 Test notification sent to device notification shade!'),
+                    backgroundColor: Color(0xFF0D9488),
+                    duration: Duration(seconds: 3),
+                  ),
+                );
+              }
+            },
+          ),
           Container(
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

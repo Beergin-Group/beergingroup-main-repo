@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/medicine_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/desktop_stat_card.dart';
 
 class DesktopDashboardScreen extends StatelessWidget {
@@ -68,6 +69,27 @@ class DesktopDashboardScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.notifications_active_rounded, size: 16, color: Color(0xFF0D9488)),
+                    label: const Text('Test Dose Alarm', style: TextStyle(color: Color(0xFF0D9488))),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      side: const BorderSide(color: Color(0xFF0D9488)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () async {
+                      await NotificationService.showTestDoseReminder();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('🔔 High-priority medication dose notification triggered!'),
+                            backgroundColor: Color(0xFF0D9488),
+                          ),
+                        );
+                      }
+                    },
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
