@@ -228,6 +228,38 @@ class NotificationService {
     }
   }
 
+  /// Snoozes a dose notification by scheduling a one-shot alarm for +15 minutes (Issue #60)
+  static Future<void> snoozeDoseNotification({
+    required int id,
+    required String title,
+    required String body,
+    int minutes = 15,
+    String? payload,
+  }) async {
+    if (!_isInitialized) await init();
+
+    try {
+      final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+      final tz.TZDateTime scheduledDate = now.add(Duration(minutes: minutes));
+
+      await _notificationsPlugin.zonedSchedule(
+        id + 500000,
+        '⏰ Snoozed Reminder: $title',
+        body,
+        scheduledDate,
+        _notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        payload: payload ?? 'snooze_schedule_id=$id',
+      );
+
+      debugPrint('[NotificationService] Snoozed alarm #$id for +$minutes minutes ($scheduledDate)');
+    } catch (e) {
+      debugPrint('[NotificationService] Error snoozing alarm #$id: $e');
+    }
+  }
+
   /// Iterates over active medication schedules and syncs local device alarms (Issue #58)
   static Future<void> syncSchedulesWithAlarms(List<dynamic> schedules, {bool cancelExisting = false}) async {
     if (!_isInitialized) await init();

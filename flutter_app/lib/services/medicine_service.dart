@@ -35,9 +35,10 @@ class MedicineService extends ChangeNotifier {
 
   // Dashboard Metrics
   int get totalMedicines => _medicines.length;
-  int get pendingDoses => _schedules.where((s) => s.status == 'pending').length;
+  int get pendingDoses => _schedules.where((s) => s.status == 'pending' || s.status == 'snoozed').length;
   int get takenDoses => _schedules.where((s) => s.status == 'taken').length;
   int get skippedDoses => _schedules.where((s) => s.status == 'skipped').length;
+  int get snoozedDoses => _schedules.where((s) => s.status == 'snoozed').length;
   int get lowStockCount => _medicines.where((m) => m.isLowStock).length;
 
   double get adherenceRate {
@@ -354,22 +355,148 @@ class MedicineService extends ChangeNotifier {
     return false;
   }
 
-  void markDoseStatus(int scheduleId, String status) {
+  // ---------------------------------------------------------------------------
+  // Interactive Dose Actions: Taken, Skip, Snooze (Task 4.5 / Issue #60)
+  // ---------------------------------------------------------------------------
+
+  /// Marks a scheduled dose as Taken, records intake timestamp, and decrements stock
+  Future<bool> markDoseTaken(int scheduleId) async {
     final index = _schedules.indexWhere((s) => s.id == scheduleId);
-    if (index != -1) {
-      final current = _schedules[index];
-      _schedules[index] = current.copyWith(status: status);
-      // Deduct stock if taken
-      if (status == 'taken') {
-        final medIdx = _medicines.indexWhere((m) => m.id == current.medicineId);
-        if (medIdx != -1 && _medicines[medIdx].stockCount > 0) {
-          _medicines[medIdx] = _medicines[medIdx].copyWith(
-            stockCount: _medicines[medIdx].stockCount - 1,
-          );
-        }
-      }
-      notifyListeners();
+    if (index == -1) return false;
+
+    final current = _schedules[index];
+    // Prevent duplicate completion clicks (Issue #60 acceptance criteria)
+    if (current.status == 'taken') return true;
+
+    final nowStr = _formatCurrentTime();
+    _schedules[index] = current.copyWith(
+      status: 'taken',
+      takenAt: nowStr,
+    );
+
+    // Deduct inventory stock if available
+    final medIdx = _medicines.indexWhere((m) => m.id == current.medicineId);
+    if (medIdx != -1 && _medicines[medIdx].stockCount > 0) {
+      _medicines[medIdx] = _medicines[medIdx].copyWith(
+        stockCount: _medicines[medIdx].stockCount - 1,
+      );
     }
+    notifyListeners();
+
+    // Async call to backend endpoint (graceful offline fallback)
+    try {
+      final payload = {
+        'medicine_id': current.medicineId,
+        'schedule_id': current.id,
+        'scheduled_time': current.doseTime,
+        'status': 'TAKEN',
+        'logged_at': DateTime.now().toIso8601String(),
+      };
+      await http.post(
+        Uri.parse('${ApiService.baseUrl}/doses/log'),
+        headers: ApiService.defaultHeaders,
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('[MedicineService] markDoseTaken backend logging offline fallback: $e');
+    }
+
+    return true;
+  }
+
+  /// Marks a scheduled dose as Skipped with a documented reason
+  Future<bool> markDoseSkipped(int scheduleId, {String? reason}) async {
+    final index = _schedules.indexWhere((s) => s.id == scheduleId);
+    if (index == -1) return false;
+
+    final current = _schedules[index];
+    // Prevent duplicate completion clicks
+    if (current.status == 'skipped' || current.status == 'taken') return true;
+
+    final skipReasonText = (reason != null && reason.trim().isNotEmpty)
+        ? reason.trim()
+        : 'Skipped by user';
+
+    _schedules[index] = current.copyWith(
+      status: 'skipped',
+      skipReason: skipReasonText,
+    );
+    notifyListeners();
+
+    // Async call to backend endpoint (graceful offline fallback)
+    try {
+      final payload = {
+        'medicine_id': current.medicineId,
+        'schedule_id': current.id,
+        'scheduled_time': current.doseTime,
+        'status': 'SKIPPED',
+        'skip_reason': skipReasonText,
+        'logged_at': DateTime.now().toIso8601String(),
+      };
+      await http.post(
+        Uri.parse('${ApiService.baseUrl}/doses/log'),
+        headers: ApiService.defaultHeaders,
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('[MedicineService] markDoseSkipped backend logging offline fallback: $e');
+    }
+
+    return true;
+  }
+
+  /// Snoozes a scheduled dose alarm for +15 minutes (Issue #60)
+  Future<bool> snoozeDose(int scheduleId, {int minutes = 15}) async {
+    final index = _schedules.indexWhere((s) => s.id == scheduleId);
+    if (index == -1) return false;
+
+    final current = _schedules[index];
+    // Prevent snoozing if already completed
+    if (current.status == 'taken' || current.status == 'skipped') return false;
+
+    final snoozeTargetTime = DateTime.now().add(Duration(minutes: minutes));
+    final snoozeTimeStr = _formatDateTime(snoozeTargetTime);
+
+    _schedules[index] = current.copyWith(
+      status: 'snoozed',
+      snoozedUntil: snoozeTimeStr,
+    );
+    notifyListeners();
+
+    // Register +15min local alarm via NotificationService
+    await NotificationService.snoozeDoseNotification(
+      id: current.id,
+      title: '${current.medicineName} (${current.dosage})',
+      body: 'Snoozed dose reminder! Please take your medicine.',
+      minutes: minutes,
+      payload: 'snooze_schedule_id=${current.id}&med_name=${current.medicineName}',
+    );
+
+    return true;
+  }
+
+  void markDoseStatus(int scheduleId, String status, {String? reason}) {
+    if (status == 'taken') {
+      markDoseTaken(scheduleId);
+    } else if (status == 'skipped') {
+      markDoseSkipped(scheduleId, reason: reason);
+    } else if (status == 'snoozed') {
+      snoozeDose(scheduleId);
+    }
+  }
+
+  String _formatCurrentTime() {
+    return _formatDateTime(DateTime.now());
+  }
+
+  String _formatDateTime(DateTime dt) {
+    int hour = dt.hour;
+    final minute = dt.minute.toString().padLeft(2, '0');
+    final isPm = hour >= 12;
+    if (hour > 12) hour -= 12;
+    if (hour == 0) hour = 12;
+    final hourStr = hour.toString().padLeft(2, '0');
+    return '$hourStr:$minute ${isPm ? 'PM' : 'AM'}';
   }
 
   // ---------------------------------------------------------------------------

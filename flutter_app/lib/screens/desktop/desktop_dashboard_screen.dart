@@ -4,14 +4,22 @@ import '../../services/medicine_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/desktop_stat_card.dart';
+import '../../widgets/skip_reason_dialog.dart';
 
-class DesktopDashboardScreen extends StatelessWidget {
+class DesktopDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
 
   const DesktopDashboardScreen({
     super.key,
     required this.onNavigateTab,
   });
+
+  @override
+  State<DesktopDashboardScreen> createState() => _DesktopDashboardScreenState();
+}
+
+class _DesktopDashboardScreenState extends State<DesktopDashboardScreen> {
+  int? _loadingScheduleId;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +109,7 @@ class DesktopDashboardScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    onPressed: () => onNavigateTab(1), // Go to Medicines tab
+                    onPressed: () => widget.onNavigateTab(1), // Go to Medicines tab
                   ),
                 ],
               ),
@@ -209,7 +217,7 @@ class DesktopDashboardScreen extends StatelessWidget {
                             ],
                           ),
                           TextButton(
-                            onPressed: () => onNavigateTab(2), // Schedules tab
+                            onPressed: () => widget.onNavigateTab(2), // Schedules tab
                             child: const Text('View All Schedules →'),
                           ),
                         ],
@@ -235,6 +243,9 @@ class DesktopDashboardScreen extends StatelessWidget {
                             final schedule = medService.schedules[idx];
                             final isTaken = schedule.status == 'taken';
                             final isSkipped = schedule.status == 'skipped';
+                            final isSnoozed = schedule.status == 'snoozed';
+                            final isCompleted = isTaken || isSkipped;
+                            final isLoading = _loadingScheduleId == schedule.id;
 
                             return Row(
                               children: [
@@ -281,59 +292,137 @@ class DesktopDashboardScreen extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                // Action / Status Buttons
+                                // Action / Status Badges & Buttons (Task 4.5 / Issue #60)
                                 if (isTaken)
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFDCFCE7),
                                       borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: const Color(0xFF86EFAC)),
                                     ),
-                                    child: const Row(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.check_circle, size: 14, color: Color(0xFF16A34A)),
-                                        SizedBox(width: 6),
-                                        Text('Taken', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w700, fontSize: 12)),
+                                        const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF16A34A)),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          schedule.takenAt != null ? 'TAKEN at ${schedule.takenAt}' : 'TAKEN',
+                                          style: const TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w700, fontSize: 12),
+                                        ),
                                       ],
                                     ),
                                   )
                                 else if (isSkipped)
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFFEE2E2),
                                       borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: const Color(0xFFFECACA)),
                                     ),
-                                    child: const Row(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.cancel_rounded, size: 14, color: Color(0xFFDC2626)),
-                                        SizedBox(width: 6),
-                                        Text('Skipped', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w700, fontSize: 12)),
+                                        const Icon(Icons.cancel_rounded, size: 14, color: Color(0xFFDC2626)),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          schedule.skipReason != null ? 'SKIPPED: ${schedule.skipReason}' : 'SKIPPED',
+                                          style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w700, fontSize: 12),
+                                        ),
                                       ],
+                                    ),
+                                  )
+                                else if (isLoading)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                                    child: const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0D9488)),
+                                      ),
                                     ),
                                   )
                                 else
                                   Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      // 1. Skip Button (Muted gray with reason dialog)
                                       OutlinedButton(
                                         style: OutlinedButton.styleFrom(
-                                          foregroundColor: const Color(0xFFEF4444),
-                                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                                          foregroundColor: const Color(0xFF64748B),
+                                          side: const BorderSide(color: Color(0xFFCBD5E1)),
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                         ),
-                                        onPressed: () => medService.markDoseStatus(schedule.id, 'skipped'),
+                                        onPressed: () async {
+                                          final reason = await SkipReasonDialog.show(
+                                            context,
+                                            medicineName: schedule.medicineName,
+                                            doseTime: schedule.doseTime,
+                                          );
+                                          if (reason != null && context.mounted) {
+                                            setState(() => _loadingScheduleId = schedule.id);
+                                            await medService.markDoseSkipped(schedule.id, reason: reason);
+                                            if (mounted) setState(() => _loadingScheduleId = null);
+                                          }
+                                        },
                                         child: const Text('Skip'),
                                       ),
                                       const SizedBox(width: 8),
+
+                                      // 2. Snooze Button (Amber +15m)
+                                      OutlinedButton.icon(
+                                        icon: const Icon(Icons.snooze_rounded, size: 14, color: Color(0xFFD97706)),
+                                        label: const Text('Snooze +15m', style: TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.w700)),
+                                        style: OutlinedButton.styleFrom(
+                                          backgroundColor: const Color(0xFFFFFBEB),
+                                          side: const BorderSide(color: Color(0xFFFDE68A)),
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                        onPressed: () async {
+                                          setState(() => _loadingScheduleId = schedule.id);
+                                          await medService.snoozeDose(schedule.id, minutes: 15);
+                                          if (mounted) {
+                                            setState(() => _loadingScheduleId = null);
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('⏰ ${schedule.medicineName} snoozed for 15 minutes!'),
+                                                backgroundColor: const Color(0xFFD97706),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      ),
+                                      const SizedBox(width: 8),
+
+                                      // 3. Taken Button (Green with checkmark)
                                       ElevatedButton.icon(
                                         icon: const Icon(Icons.check_rounded, size: 14),
-                                        label: const Text('Take Now'),
+                                        label: const Text('Taken', style: TextStyle(fontWeight: FontWeight.w800)),
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF0D9488),
+                                          backgroundColor: const Color(0xFF10B981),
                                           foregroundColor: Colors.white,
                                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                          elevation: 0,
                                         ),
-                                        onPressed: () => medService.markDoseStatus(schedule.id, 'taken'),
+                                        onPressed: () async {
+                                          setState(() => _loadingScheduleId = schedule.id);
+                                          await medService.markDoseTaken(schedule.id);
+                                          if (mounted) {
+                                            setState(() => _loadingScheduleId = null);
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('✅ ${schedule.medicineName} recorded as TAKEN!'),
+                                                backgroundColor: const Color(0xFF10B981),
+                                              ),
+                                            );
+                                          }
+                                        },
                                       ),
                                     ],
                                   ),
