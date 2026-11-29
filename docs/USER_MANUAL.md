@@ -37,13 +37,13 @@ Pre-seeded demo accounts are ready for instant login:
 ## 3. Core Feature Verification Matrix (QA Test Plan)
 
 ### Test Case 1: Cross-Platform Device Viewport Switching
-1. In the top black bar, click **"💻 Desktop View"**: Observe wide dashboard layout with persistent left navigation sidebar.
-2. Click **"📱 Mobile Phone Frame"**: Observe the interface dynamically adjust into an iPhone/Android handset frame with rounded corners, camera notch, and bottom tab bar navigation.
-3. Click **"📟 Tablet View"**: Observe fluid intermediate layout.
+1. In the top black bar, click **"Desktop View"**: Observe wide dashboard layout with persistent left navigation sidebar.
+2. Click **"Mobile Phone Frame"**: Observe the interface dynamically adjust into an iPhone/Android handset frame with rounded corners, camera notch, and bottom tab bar navigation.
+3. Click **"Tablet View"**: Observe fluid intermediate layout.
 - *Expected Result: PASS* — UI adapts seamlessly without broken elements.
 
 ### Test Case 2: Audible Chime & Notification Test
-1. Click the **"🔔 Test Reminder Chime"** button in the top bar.
+1. Click the **"Test Reminder Chime"** button in the top bar.
 2. Listen for the synthesized two-tone harmonic medical alert chime (powered by Web Audio API).
 3. If browser permissions allow, notice the system desktop notification appear.
 4. An in-app alert modal appears with "Mark Taken", "Snooze 15 Min", and "Dismiss".
@@ -58,7 +58,7 @@ Pre-seeded demo accounts are ready for instant login:
 ### Test Case 4: Dose Logging (Taken, Skipped, Snoozed)
 1. On Today's Dose Timeline, select any pending medication.
 2. Click **"Take"**: Status turns into green "✓ Taken", stock decreases by 1 unit.
-3. Click **"⏰ Snooze"**: Dose status changes to snoozed for 15 minutes.
+3. Click **"Snooze"**: Dose status changes to snoozed for 15 minutes.
 4. Click **"Skip"**: Status turns into red "✕ Skipped".
 - *Expected Result: PASS*.
 
@@ -73,7 +73,7 @@ Pre-seeded demo accounts are ready for instant login:
 1. Click the **"Adherence Report"** tab.
 2. Observe the **Overall Medication Adherence %** gauge and 7-day compliance bar chart.
 3. Review the compliance table grouped by each medicine.
-4. Click **"📥 Download CSV Report"**: A CSV file (`mediremind_adherence_report.csv`) downloads directly to your machine.
+4. Click **"Download CSV Report"**: A CSV file (`mediremind_adherence_report.csv`) downloads directly to your machine.
 - *Expected Result: PASS*.
 
 ### Test Case 7: Caregiver View & Dependent Prescriptions
@@ -98,13 +98,13 @@ During evaluation and real-world cross-device operations, the MediRemind Node.js
 │    `localhost` (127.0.0.1) refers strictly to the internal network stack    │
 │    of the host OS running that process. When a physical Android phone       │
 │    queries `http://localhost:5000`, the phone queries ITS OWN internal OS   │
-│    loopback adapter where no Node.js server exists (causing connection     │
+│    loopback adapter where no Node.js server exists (causing connection      │
 │    refused: `ERR_CONNECTION_REFUSED` / `SocketException`).                  │
 │                                                                             │
 │ 2. Subnet, Router & AP Client Isolation:                                    │
 │    Campus Wi-Fi, mobile hotspots, and home routers enforce Access Point (AP)│
 │    Client Isolation, preventing devices connected to the same Wi-Fi from    │
-│    talking to each other's private LAN IP addresses (e.g., 192.168.1.X).     │
+│    talking to each other's private LAN IP addresses (e.g., 192.168.1.X).    │
 │    Furthermore, mobile devices on 4G/5G cellular data reside on entirely    │
 │    different Carrier-Grade NAT (CGNAT) networks.                            │
 │                                                                             │
@@ -113,7 +113,7 @@ During evaluation and real-world cross-device operations, the MediRemind Node.js
 │    external cloud hosting (AWS EC2, Heroku, Render) is explicitly out of    │
 │    scope for this semester. Port forwarding solves this without cloud cost. │
 │                                                                             │
-│ 4. The Solution: VS Code Built-in Port Forwarding (Microsoft Dev Tunnels): │
+│ 4. The Solution: VS Code Built-in Port Forwarding (Microsoft Dev Tunnels):  │
 │    Creates an encrypted outbound HTTPS tunnel from the developer's laptop   │
 │    to Microsoft's global edge relay. It assigns a public HTTPS URL          │
 │    (`https://<tunnel-id>.devtunnels.ms`), allowing any physical smartphone  │
@@ -185,9 +185,9 @@ In the bottom panel of VS Code (where **Terminal**, **Output**, and **Problems**
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ PROBLEMS   OUTPUT   DEBUG CONSOLE   TERMINAL   PORTS ⚡                                  │
+│ PROBLEMS   OUTPUT   DEBUG CONSOLE   TERMINAL   PORTS                                     │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
-│ Forward a port to access your application from a browser or another device.             │
+│ Forward a port to access your application from a browser or another device.              │
 │                                                                                          │
 │  [ + Forward a Port ]                                                                    │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
@@ -206,7 +206,7 @@ Initially, VS Code forwards the port with **Private** visibility:
 ┌───────┬───────────────────────────────────┬────────────┬─────────────────────────────┐
 │ Port  │ Forwarded Address                 │ Visibility │ Label                       │
 ├───────┼───────────────────────────────────┼────────────┼─────────────────────────────┤
-│ 5000  │ localhost:5000                    │ Private 🔒 │ MediRemind Backend Server   │
+│ 5000  │ localhost:5000                    │ Private    │ MediRemind Backend Server   │
 └───────┴───────────────────────────────────┴────────────┴─────────────────────────────┘
 ```
 
@@ -215,14 +215,14 @@ Initially, VS Code forwards the port with **Private** visibility:
 #### Step 4: Switch Port Visibility to Public & Copy Address
 1. Right-click the forwarded port `5000` row.
 2. Navigate to **Port Visibility** ➔ Select **Public**.
-3. Confirm the visibility indicator switches from a lock icon (🔒 Private) to a globe icon (🌐 Public).
+3. Confirm the visibility indicator switches from a lock icon (Private) to a globe icon (Public).
 4. Right-click the **Forwarded Address** and select **Copy Local Address** (e.g., `https://xxxx-5000.asse.devtunnels.ms`).
 
 ```text
 ┌───────┬────────────────────────────────────────────┬────────────┬─────────────────────────────┐
 │ Port  │ Forwarded Address                          │ Visibility │ Label                       │
 ├───────┼────────────────────────────────────────────┼────────────┼─────────────────────────────┤
-│ 5000  │ https://abc123xy-5000.asse.devtunnels.ms   │ Public  🌐 │ MediRemind Backend Server   │
+│ 5000  │ https://abc123xy-5000.asse.devtunnels.ms   │ Public     │ MediRemind Backend Server   │
 └───────┴────────────────────────────────────────────┴────────────┴─────────────────────────────┘
 ```
 
