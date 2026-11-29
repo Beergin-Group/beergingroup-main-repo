@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:http/http.dart' as http;
 import '../models/medicine.dart';
 import '../models/schedule.dart';
@@ -48,6 +49,7 @@ class MedicineService extends ChangeNotifier {
   MedicineService() {
     _seedDefaultData();
     fetchMedicines();
+    fetchSchedules();
   }
 
   void _seedDefaultData() {
@@ -298,6 +300,11 @@ class MedicineService extends ChangeNotifier {
 
       if (response.statusCode == 200) {
         _medicines.removeWhere((m) => m.id == id);
+        // Explicitly cancel local alarm triggers tied to this medication (Issue #58)
+        final toCancel = _schedules.where((s) => s.medicineId == id).toList();
+        for (final s in toCancel) {
+          NotificationService.cancelDoseNotification(s.id);
+        }
         _schedules.removeWhere((s) => s.medicineId == id);
         NotificationService.syncSchedulesWithAlarms(_schedules);
         _isConnectedToBackend = true;
@@ -362,6 +369,203 @@ class MedicineService extends ChangeNotifier {
         }
       }
       notifyListeners();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Schedule Sync & Local Alarm Registration (Task 4.3 / Issue #58)
+  // ---------------------------------------------------------------------------
+
+  /// [READ] Fetches active reminder schedules directly from GET /api/schedules (Issue #58)
+  Future<bool> fetchSchedules() async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('${ApiService.baseUrl}/schedules'),
+            headers: ApiService.defaultHeaders,
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final dynamic decoded = jsonDecode(response.body);
+        final List<dynamic> list = (decoded is Map && decoded['data'] is List)
+            ? decoded['data']
+            : (decoded is List ? decoded : []);
+
+        if (list.isNotEmpty) {
+          _schedules = list
+              .map((json) => Schedule.fromJson(json as Map<String, dynamic>))
+              .toList();
+        }
+        // Sync retrieved active schedules with local alarms
+        await NotificationService.syncSchedulesWithAlarms(_schedules);
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[MedicineService] fetchSchedules network fallback: $e');
+      // If offline or dev tunnel not connected, sync default/cached schedules with alarms
+      await NotificationService.syncSchedulesWithAlarms(_schedules);
+    }
+    return false;
+  }
+
+  /// [CREATE] Adds a new schedule via POST /api/schedules and registers local alarm (Issue #58)
+  Future<bool> addSchedule(Schedule schedule) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final payload = schedule.toJson(includeId: false);
+      final response = await http
+          .post(
+            Uri.parse('${ApiService.baseUrl}/schedules'),
+            headers: ApiService.defaultHeaders,
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        final rawSchedule = decoded['data'] != null
+            ? decoded['data'] as Map<String, dynamic>
+            : payload;
+        final persisted = Schedule.fromJson(rawSchedule);
+        _schedules.add(persisted);
+
+        // Register local alarm trigger on phone
+        final time = _parseTimeString(persisted.doseTime);
+        await NotificationService.scheduleDoseNotification(
+          id: persisted.id,
+          title: '💊 Medication Reminder: ${persisted.medicineName} (${persisted.dosage})',
+          body: 'Scheduled dose at ${persisted.doseTime}. Don\'t forget to take your medicine!',
+          time: time,
+          payload: 'schedule_id=${persisted.id}&med_name=${persisted.medicineName}&dosage=${persisted.dosage}&dose_time=${persisted.doseTime}',
+        );
+
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[MedicineService] addSchedule fallback: $e');
+      _schedules.add(schedule);
+      final time = _parseTimeString(schedule.doseTime);
+      await NotificationService.scheduleDoseNotification(
+        id: schedule.id,
+        title: '💊 Medication Reminder: ${schedule.medicineName} (${schedule.dosage})',
+        body: 'Scheduled dose at ${schedule.doseTime}. Don\'t forget to take your medicine!',
+        time: time,
+        payload: 'schedule_id=${schedule.id}&med_name=${schedule.medicineName}&dosage=${schedule.dosage}&dose_time=${schedule.doseTime}',
+      );
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  /// [UPDATE] Updates a schedule via PUT /api/schedules/:id and re-registers local alarm (Issue #58)
+  Future<bool> updateSchedule(Schedule updated) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final payload = updated.toJson(includeId: false);
+      final response = await http
+          .put(
+            Uri.parse('${ApiService.baseUrl}/schedules/${updated.id}'),
+            headers: ApiService.defaultHeaders,
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 200) {
+        final index = _schedules.indexWhere((s) => s.id == updated.id);
+        if (index != -1) {
+          _schedules[index] = updated;
+        }
+
+        // Re-register updated alarm trigger on phone
+        final time = _parseTimeString(updated.doseTime);
+        await NotificationService.scheduleDoseNotification(
+          id: updated.id,
+          title: '💊 Medication Reminder: ${updated.medicineName} (${updated.dosage})',
+          body: 'Scheduled dose at ${updated.doseTime}. Don\'t forget to take your medicine!',
+          time: time,
+          payload: 'schedule_id=${updated.id}&med_name=${updated.medicineName}&dosage=${updated.dosage}&dose_time=${updated.doseTime}',
+        );
+
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[MedicineService] updateSchedule fallback: $e');
+      final index = _schedules.indexWhere((s) => s.id == updated.id);
+      if (index != -1) {
+        _schedules[index] = updated;
+      }
+      final time = _parseTimeString(updated.doseTime);
+      await NotificationService.scheduleDoseNotification(
+        id: updated.id,
+        title: '💊 Medication Reminder: ${updated.medicineName} (${updated.dosage})',
+        body: 'Scheduled dose at ${updated.doseTime}. Don\'t forget to take your medicine!',
+        time: time,
+        payload: 'schedule_id=${updated.id}&med_name=${updated.medicineName}&dosage=${updated.dosage}&dose_time=${updated.doseTime}',
+      );
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  /// [DELETE] Deletes a schedule via DELETE /api/schedules/:id and cancels local alarm (Issue #58)
+  Future<bool> deleteSchedule(int scheduleId) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      await http
+          .delete(
+            Uri.parse('${ApiService.baseUrl}/schedules/$scheduleId'),
+            headers: ApiService.defaultHeaders,
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('[MedicineService] deleteSchedule error: $e');
+    }
+
+    _schedules.removeWhere((s) => s.id == scheduleId);
+    // Cancel local alarm trigger on phone
+    await NotificationService.cancelDoseNotification(scheduleId);
+
+    _isLoading = false;
+    notifyListeners();
+    return true;
+  }
+
+  TimeOfDay _parseTimeString(String timeStr) {
+    try {
+      final clean = timeStr.trim().toUpperCase();
+      final isPm = clean.contains('PM');
+      final parts = clean.replaceAll('AM', '').replaceAll('PM', '').trim().split(':');
+      int hour = int.parse(parts[0]);
+      final int minute = int.parse(parts[1]);
+
+      if (isPm && hour < 12) hour += 12;
+      if (!isPm && hour == 12) hour = 0;
+
+      return TimeOfDay(hour: hour, minute: minute);
+    } catch (_) {
+      return const TimeOfDay(hour: 8, minute: 0);
     }
   }
 }

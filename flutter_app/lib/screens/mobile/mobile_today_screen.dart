@@ -17,8 +17,8 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.promptPermissionDialogIfNeeded(context);
-      final schedules = context.read<MedicineService>().schedules;
-      NotificationService.syncSchedulesWithAlarms(schedules);
+      final medService = context.read<MedicineService>();
+      medService.fetchSchedules();
     });
   }
 
@@ -85,6 +85,7 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
         color: const Color(0xFF0D9488),
         onRefresh: () async {
           await medService.fetchMedicines();
+          await medService.fetchSchedules();
         },
         child: ListView(
           padding: const EdgeInsets.all(16),

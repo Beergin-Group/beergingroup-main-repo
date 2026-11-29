@@ -202,7 +202,7 @@ class NotificationService {
         payload: payload,
       );
 
-      debugPrint('[NotificationService] Scheduled alarm #$id for $title at ${time.format(null)}');
+      debugPrint('[NotificationService] Scheduled alarm #$id for $title at ${time.hour}:${time.minute}');
     } catch (e) {
       debugPrint('[NotificationService] Error scheduling alarm #$id: $e');
     }
@@ -229,8 +229,12 @@ class NotificationService {
   }
 
   /// Iterates over active medication schedules and syncs local device alarms (Issue #58)
-  static Future<void> syncSchedulesWithAlarms(List<dynamic> schedules) async {
+  static Future<void> syncSchedulesWithAlarms(List<dynamic> schedules, {bool cancelExisting = false}) async {
     if (!_isInitialized) await init();
+
+    if (cancelExisting) {
+      await cancelAllNotifications();
+    }
 
     for (final schedule in schedules) {
       try {
@@ -246,7 +250,7 @@ class NotificationService {
           title: '💊 Medication Reminder: $medName ($dosage)',
           body: 'Scheduled dose at $timeStr. Don\'t forget to take your medicine!',
           time: time,
-          payload: 'schedule_id=$id&med_name=$medName',
+          payload: 'schedule_id=$id&med_name=$medName&dosage=$dosage&dose_time=$timeStr',
         );
       } catch (e) {
         debugPrint('[NotificationService] Failed to sync schedule item: $e');

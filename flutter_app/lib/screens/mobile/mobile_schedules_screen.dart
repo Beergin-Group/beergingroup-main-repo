@@ -27,6 +27,7 @@ class MobileSchedulesScreen extends StatelessWidget {
         color: const Color(0xFF0D9488),
         onRefresh: () async {
           await medService.fetchMedicines();
+          await medService.fetchSchedules();
         },
         child: grouped.isEmpty
             ? const Center(
