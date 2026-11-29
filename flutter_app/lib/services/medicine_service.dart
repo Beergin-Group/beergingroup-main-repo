@@ -356,8 +356,45 @@ class MedicineService extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Interactive Dose Actions: Taken, Skip, Snooze (Task 4.5 / Issue #60)
+  // Interactive Dose Actions & Backend Logging (Tasks 4.5 & 4.6 / Issues #60 & #61)
   // ---------------------------------------------------------------------------
+
+  /// [CREATE] Wires dose logging to backend endpoint POST /api/doses/log (Issue #61)
+  Future<Map<String, dynamic>?> logDose({
+    required int medicineId,
+    required int scheduleId,
+    required String scheduledTime,
+    required String status,
+    String? notes,
+  }) async {
+    try {
+      final payload = {
+        'medicine_id': medicineId,
+        'schedule_id': scheduleId,
+        'scheduled_time': scheduledTime,
+        'status': status.toUpperCase(), // 'TAKEN' or 'SKIPPED'
+        'logged_at': DateTime.now().toIso8601String(),
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      };
+
+      final response = await http
+          .post(
+            Uri.parse('${ApiService.baseUrl}/doses/log'),
+            headers: ApiService.defaultHeaders,
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        debugPrint('[MedicineService] Dose logged successfully: ${response.body}');
+        return decoded['data'] != null ? decoded['data'] as Map<String, dynamic> : decoded;
+      }
+    } catch (e) {
+      debugPrint('[MedicineService] logDose offline fallback: $e');
+    }
+    return null;
+  }
 
   /// Marks a scheduled dose as Taken, records intake timestamp, and decrements stock
   Future<bool> markDoseTaken(int scheduleId) async {
@@ -381,25 +418,16 @@ class MedicineService extends ChangeNotifier {
         stockCount: _medicines[medIdx].stockCount - 1,
       );
     }
+    // Update client local state to reflect persisted status without full page reload (Issue #61)
     notifyListeners();
 
-    // Async call to backend endpoint (graceful offline fallback)
-    try {
-      final payload = {
-        'medicine_id': current.medicineId,
-        'schedule_id': current.id,
-        'scheduled_time': current.doseTime,
-        'status': 'TAKEN',
-        'logged_at': DateTime.now().toIso8601String(),
-      };
-      await http.post(
-        Uri.parse('${ApiService.baseUrl}/doses/log'),
-        headers: ApiService.defaultHeaders,
-        body: jsonEncode(payload),
-      ).timeout(const Duration(seconds: 4));
-    } catch (e) {
-      debugPrint('[MedicineService] markDoseTaken backend logging offline fallback: $e');
-    }
+    // Wire to backend POST /api/doses/log
+    await logDose(
+      medicineId: current.medicineId,
+      scheduleId: current.id,
+      scheduledTime: current.doseTime,
+      status: 'TAKEN',
+    );
 
     return true;
   }
@@ -421,26 +449,17 @@ class MedicineService extends ChangeNotifier {
       status: 'skipped',
       skipReason: skipReasonText,
     );
+    // Update client local state to reflect persisted status without full page reload (Issue #61)
     notifyListeners();
 
-    // Async call to backend endpoint (graceful offline fallback)
-    try {
-      final payload = {
-        'medicine_id': current.medicineId,
-        'schedule_id': current.id,
-        'scheduled_time': current.doseTime,
-        'status': 'SKIPPED',
-        'skip_reason': skipReasonText,
-        'logged_at': DateTime.now().toIso8601String(),
-      };
-      await http.post(
-        Uri.parse('${ApiService.baseUrl}/doses/log'),
-        headers: ApiService.defaultHeaders,
-        body: jsonEncode(payload),
-      ).timeout(const Duration(seconds: 4));
-    } catch (e) {
-      debugPrint('[MedicineService] markDoseSkipped backend logging offline fallback: $e');
-    }
+    // Wire to backend POST /api/doses/log
+    await logDose(
+      medicineId: current.medicineId,
+      scheduleId: current.id,
+      scheduledTime: current.doseTime,
+      status: 'SKIPPED',
+      notes: skipReasonText,
+    );
 
     return true;
   }
@@ -524,6 +543,9 @@ class MedicineService extends ChangeNotifier {
               .map((json) => Schedule.fromJson(json as Map<String, dynamic>))
               .toList();
         }
+        // Fetch today's logged dose statuses from backend to persist across app restart (Issue #61)
+        await fetchTodayDoseLogs();
+
         // Sync retrieved active schedules with local alarms
         await NotificationService.syncSchedulesWithAlarms(_schedules);
         notifyListeners();
@@ -533,6 +555,58 @@ class MedicineService extends ChangeNotifier {
       debugPrint('[MedicineService] fetchSchedules network fallback: $e');
       // If offline or dev tunnel not connected, sync default/cached schedules with alarms
       await NotificationService.syncSchedulesWithAlarms(_schedules);
+    }
+    return false;
+  }
+
+  /// [READ] Fetches today's logged dose statuses from GET /api/dose-logs/today (Issue #61)
+  Future<bool> fetchTodayDoseLogs() async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('${ApiService.baseUrl}/dose-logs/today'),
+            headers: ApiService.defaultHeaders,
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final dynamic decoded = jsonDecode(response.body);
+        final List<dynamic> logs = (decoded is Map && decoded['data'] is List)
+            ? decoded['data']
+            : (decoded is List ? decoded : []);
+
+        for (final log in logs) {
+          final schedId = log['schedule_id'] != null ? int.tryParse(log['schedule_id'].toString()) : null;
+          final medId = log['medicine_id'] != null ? int.tryParse(log['medicine_id'].toString()) : null;
+          final status = log['status']?.toString().toLowerCase();
+
+          final idx = _schedules.indexWhere(
+            (s) => (schedId != null && s.id == schedId) || (medId != null && s.medicineId == medId),
+          );
+
+          if (idx != -1 && status != null && (status == 'taken' || status == 'skipped')) {
+            final recordedAt = log['recorded_at']?.toString() ?? log['logged_at']?.toString();
+            String? formattedTime;
+            if (recordedAt != null) {
+              try {
+                formattedTime = _formatDateTime(DateTime.parse(recordedAt).toLocal());
+              } catch (_) {
+                formattedTime = recordedAt;
+              }
+            }
+
+            _schedules[idx] = _schedules[idx].copyWith(
+              status: status,
+              takenAt: status == 'taken' ? (formattedTime ?? _schedules[idx].doseTime) : null,
+              skipReason: status == 'skipped' ? (log['notes']?.toString()) : null,
+            );
+          }
+        }
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[MedicineService] fetchTodayDoseLogs network fallback: $e');
     }
     return false;
   }
