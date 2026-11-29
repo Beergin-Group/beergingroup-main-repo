@@ -7,7 +7,7 @@
 
 ---
 
-## 👥 Team Members & Roles
+##  Team Members & Roles
 - **Jerold Sodusta** (`@jerold`) — Project Manager
 - **Francis John Empil** (`@francis`) — Back-End Developer
 - **Jibson Cabilin** (`@jibson`) — Front-End Developer
@@ -15,7 +15,7 @@
 
 ---
 
-## 🏷️ Recommended GitHub Labels to Create
+##  Recommended GitHub Labels to Create
 Before creating the issues, go to **Issues > Labels > New label** in your GitHub repository:
 
 | Label Name | Color | Description |
@@ -33,7 +33,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-# 📌 Issue #1: [EPIC] MediRemind 13-Week Master Progress & Milestone Tracker
+#  Issue #1: [EPIC] MediRemind 13-Week Master Progress & Milestone Tracker
 *(Tip: Pin this issue to the top of your GitHub Issues tab so Mr. Dionsay can review your overall progress in one click!)*
 
 **Title:** `[EPIC] MediRemind — 13-Week Master Progress & Milestone Tracking`  
@@ -43,7 +43,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ### Issue Body:
 ```markdown
-# 🏥 MediRemind: 13-Week Master Progress Tracker
+#  MediRemind: 13-Week Master Progress Tracker
 
 **Course:** Application Development and Emerging Technologies  
 **Instructor:** Mr. Henzon Paul Dionsay  
@@ -52,7 +52,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-## 👥 Team Roles & Responsibilities
+##  Team Roles & Responsibilities
 - **Project Manager:** Jerold Sodusta
 - **Back-End Developer:** Francis John Empil
 - **Front-End Developer:** Jibson Cabilin
@@ -60,7 +60,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-## 📊 Project Progress Overview
+##  Project Progress Overview
 - **Completed Milestones:** Weeks 1–6 (6 / 13 — **~46% Completed**)
   - Full PostgreSQL Database Architecture & RESTful API Endpoints (MVC UCLIS Standard)
   - Complete Web Management System (Auth, Medicine CRUD, Schedules, Doses, Live PostgreSQL Connection)
@@ -73,9 +73,9 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-## 🗓️ 13-Week Deliverable Roadmap
+##  13-Week Deliverable Roadmap
 
-### 🏁 Phase 1: Planning, Design & Architectural Foundations (Completed)
+###  Phase 1: Planning, Design & Architectural Foundations (Completed)
 - [x] **Week 1: Requirements and Planning**
   - [x] Initial Node.js + Express backend setup on `localhost:5000` (Francis)
   - [x] Flutter project scaffolding and cross-platform structure (Jibson)
@@ -87,7 +87,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-### 🌐 Phase 2: Core Backend Services & Web Management System (Completed)
+###  Phase 2: Core Backend Services & Web Management System (Completed)
 - [x] **Week 3: Authentication Module**
   - [x] Registration and login endpoints with bcrypt hashing and JWT bearer tokens (Francis)
   - [x] Web login and registration interfaces with email regex and password strength meter (Jibson)
@@ -107,7 +107,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-### 💻 Phase 3: Cross-Platform Expansion & VS Code Port Forwarding (Current Sprint)
+###  Phase 3: Cross-Platform Expansion & VS Code Port Forwarding (Current Sprint)
 - [ ] **Week 7: Windows Desktop Application Build**
   - [ ] Enable and configure Flutter Windows Desktop target (`flutter config --enable-windows-desktop`) (Jibson)
   - [ ] Desktop window constraints, navigation rail, and local API connectivity (`localhost:5000`) (Jibson & Francis)
@@ -125,7 +125,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-### ⏰ Phase 4: Cross-Device Notifications & Dose Workflow (Weeks 10–11)
+###  Phase 4: Cross-Device Notifications & Dose Workflow (Weeks 10–11)
 - [ ] **Week 10: Scheduled Local Notifications & Alarms**
   - [ ] Integrate `flutter_local_notifications` on Android and Desktop (Jibson)
   - [ ] Background high-priority notification channel with chime audio and vibration (Jibson)
@@ -140,7 +140,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-### 🏆 Phase 5: System Hardening, User Manual & Final Defense (Weeks 12–13)
+###  Phase 5: System Hardening, User Manual & Final Defense (Weeks 12–13)
 - [ ] **Week 12: Cross-Platform Regression & Completed User Manual**
   - [ ] End-to-end regression testing across Web, Windows Desktop, and Android (Nove)
   - [ ] Fix any layout glitches and network timeout fallbacks (Jibson & Francis)
@@ -154,7 +154,7 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 
 ---
 
-# 📦 Individual Weekly Issues (Ready to Copy & Paste)
+#  Individual Weekly Issues (Ready to Copy & Paste)
 
 ---
 
@@ -166,15 +166,15 @@ Before creating the issues, go to **Issues > Labels > New label** in your GitHub
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 1 Objective
+##  Week 1 Objective
 Establish the project foundation, define the scope of work, set up development environments, and formulate development workflows and timelines.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [x] **Back-End (Francis):** Initialize Node.js and Express backend repository on `http://localhost:5000`
 - [x] **Front-End (Jibson):** Initialize Flutter project structure and responsive web harness
 - [x] **QA & PM (Jerold & Nove):** Finalize SRS (8 FR, 5 NFR), WBS, RACI matrix, and Git branching rules
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] Backend and frontend scaffolding runs cleanly without build errors
 - [x] Team roles and weekly deliverables agreed and signed off
 ```
@@ -189,16 +189,16 @@ Establish the project foundation, define the scope of work, set up development e
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 2 Objective
+##  Week 2 Objective
 Design the system architecture, produce the PostgreSQL relational schema, document REST API specifications, and develop interactive clickable prototypes.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [x] **Back-End (Francis):** Visual ERD and executable PostgreSQL DDL schema (`database.sql`)
 - [x] **Back-End (Francis):** RESTful API endpoint specifications (`API_DOCUMENTATION.md`)
 - [x] **Front-End (Jibson):** Mid-fidelity wireframes and interactive prototype
 - [x] **QA & PM (Nove & Jerold):** Architecture review sign-off and 11-case QA test plan
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] PostgreSQL database schema executes successfully without syntax or constraint errors
 - [x] UI prototypes match user flow and design specifications
 ```
@@ -213,16 +213,16 @@ Design the system architecture, produce the PostgreSQL relational schema, docume
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 3 Objective
+##  Week 3 Objective
 Implement secure user registration, login, and JWT-based session authorization across the backend API and client applications.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [x] **Back-End (Francis):** `POST /api/auth/register` and `/api/auth/login` with bcrypt (>= 10 rounds) and JWT signing
 - [x] **Back-End (Francis):** JWT Bearer verification middleware (`auth.js`)
 - [x] **Front-End (Jibson):** Login and Registration screens with validation and token storage
 - [x] **QA & PM (Nove & Jerold):** 15 QA test cases (TC-AUTH-01–15) passed
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] Protected endpoints return 401 when unauthorized
 - [x] Passwords are encrypted with bcrypt
 ```
@@ -237,15 +237,15 @@ Implement secure user registration, login, and JWT-based session authorization a
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 4 Objective
+##  Week 4 Objective
 Develop the complete Medicine Management module allowing users to view, add, update, search, and delete medications.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [x] **Back-End (Francis):** Full CRUD `/api/medicines` endpoints and parameterized SQL data access
 - [x] **Front-End (Jibson):** Medicine catalog screen, Add/Edit modal dialogs, and delete modal
 - [x] **QA & PM (Nove & Jerold):** 16 QA test cases (TC-MED-01–16) executed and passed
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] User can create, read, update, and delete prescriptions
 - [x] Prescriptions are isolated per user account
 ```
@@ -260,15 +260,15 @@ Develop the complete Medicine Management module allowing users to view, add, upd
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 5 Objective
+##  Week 5 Objective
 Refine input validation, polish error handling, and connect web client screens directly to the running backend API.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [x] **Back-End (Francis):** Server-side input validation and standardized error payloads
 - [x] **Front-End (Jibson):** Connect web client directly to PostgreSQL backend; add toast feedback
 - [x] **QA & PM (Nove & Jerold):** Integrated end-to-end verification and defect resolution report
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] Medicine CRUD operations persist directly to PostgreSQL database
 - [x] Clear error messages displayed upon network or validation failures
 ```
@@ -283,15 +283,15 @@ Refine input validation, polish error handling, and connect web client screens d
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 6 Objective
+##  Week 6 Objective
 Finalize the Web Management System with daily medication overview, dosage schedule data structures, and complete web workflow verification.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [x] **Back-End (Francis):** Data models and endpoints for prescription recurrence frequencies
 - [x] **Front-End (Jibson):** Web dashboard displaying active prescriptions, schedule times, and quick status
 - [x] **QA & PM (Nove & Jerold):** Full Web System verification and sign-off before multi-platform porting
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] Web System functions reliably as the central administration interface
 - [x] Codebase prepared for multi-target compilation
 ```
@@ -306,16 +306,16 @@ Finalize the Web Management System with daily medication overview, dosage schedu
 **State:** `Open` *(Active)*
 
 ```markdown
-## 🎯 Week 7 Objective
+##  Week 7 Objective
 Port the Flutter client to Windows Desktop, adapt navigation and window dimensions, and verify local backend connectivity.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [ ] **Front-End (Jibson):** Enable Windows Desktop build target (`flutter config --enable-windows-desktop`)
 - [ ] **Front-End (Jibson):** Implement desktop window minimum constraints and sidebar navigation rail
 - [ ] **Back-End (Francis):** Verify desktop client communication with `http://localhost:5000`
 - [ ] **QA (Nove):** Execute Windows desktop build and verify medicine CRUD functionality
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [ ] Application compiles to a native Windows executable (`.exe`)
 - [ ] Desktop client performs all authentication and medication CRUD tasks
 ```
@@ -330,16 +330,16 @@ Port the Flutter client to Windows Desktop, adapt navigation and window dimensio
 **State:** `Open`
 
 ```markdown
-## 🎯 Week 8 Objective
+##  Week 8 Objective
 Scaffold the Android mobile application, implement mobile-responsive layouts, bottom navigation, and touch-optimized controls.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [ ] **Front-End (Jibson):** Configure Android Gradle settings, permissions, and app icon assets
 - [ ] **Front-End (Jibson):** Build mobile bottom navigation bar and touch-friendly card layouts
 - [ ] **Front-End (Jibson):** Implement responsive layout switcher (compact mobile view vs wide desktop view)
 - [ ] **QA (Nove):** Verify application rendering on Android emulator viewports
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [ ] Application builds successfully for Android target
 - [ ] UI elements comfortably fit mobile touch screens
 ```
@@ -354,26 +354,26 @@ Scaffold the Android mobile application, implement mobile-responsive layouts, bo
 **State:** `Closed`
 
 ```markdown
-## 🎯 Week 9 Objective
+##  Week 9 Objective
 Configure **VS Code Built-in Port Forwarding (Dev Tunnels)** to expose the local Node.js backend (`localhost:5000`), connect a physical Android phone, and achieve real-time cross-device data consistency.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 
-#### ⚙️ Back-End & Networking (Francis John Empil)
+####  Back-End & Networking (Francis John Empil)
 - [x] Forward port `5000` in VS Code's **Ports** tab and set **Port Visibility** to **Public**
 - [x] Verify generated Dev Tunnel URL (`https://<tunnel-id>.devtunnels.ms/api`) responds to GET requests
 - [x] Monitor incoming mobile request logs during cross-device operations
 
-#### 🎨 Front-End (Jibson Cabilin)
+####  Front-End (Jibson Cabilin)
 - [x] Configure Flutter `api_service.dart` to use the Dev Tunnel HTTPS base URL
 - [x] Generate debug APK (`flutter build apk --debug`) and install on physical Android phone
 - [x] Verify physical phone performs user login and fetches medicine list over Wi-Fi / mobile data
 
-#### 📋 QA & Project Management (Nove Calasang & Jerold Sodusta)
+####  QA & Project Management (Nove Calasang & Jerold Sodusta)
 - [x] Test cross-device synchronization: Add a medicine on Web/Desktop and confirm instant appearance on the Android phone
 - [x] Write step-by-step VS Code Port Forwarding reproduction guide for Mr. Dionsay's review
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [x] Physical Android phone communicates with local PostgreSQL backend via VS Code Dev Tunnel
 - [x] Data created on one platform immediately displays across all other active platforms
 - [x] Clear documentation on how to start port forwarding in VS Code
@@ -389,16 +389,16 @@ Configure **VS Code Built-in Port Forwarding (Dev Tunnels)** to expose the local
 **State:** `Open`
 
 ```markdown
-## 🎯 Week 10 Objective
+##  Week 10 Objective
 Implement scheduled local notifications using `flutter_local_notifications` on Android and Desktop to alert users when a dose is due.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [ ] **Front-End (Jibson):** Integrate `flutter_local_notifications` for Android and Windows
 - [ ] **Front-End (Jibson):** Configure high-priority alarm notification channel with chime audio and vibration
 - [ ] **Back-End (Francis):** Provide lightweight active schedule endpoint returning reminder timestamps
 - [ ] **QA (Nove):** Test alarm firing on physical Android phone with app closed/minimized
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [ ] Notification triggers at scheduled time with medicine name and dosage instructions
 - [ ] Tapping the notification launches the app directly to today's dose prompt
 ```
@@ -413,17 +413,17 @@ Implement scheduled local notifications using `flutter_local_notifications` on A
 **State:** `Open`
 
 ```markdown
-## 🎯 Week 11 Objective
+##  Week 11 Objective
 Implement one-tap dose logging actions (Taken, Skipped, Snoozed), automatically decrement medicine stock count, and display 7-day adherence statistics.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [ ] **Back-End (Francis):** Endpoint `POST /api/doses/log` with status handlers (`TAKEN`, `SKIPPED`, `SNOOZED`)
 - [ ] **Back-End (Francis):** Auto-decrement medicine inventory stock count by 1 upon `TAKEN` confirmation
 - [ ] **Front-End (Jibson):** Add quick-action status buttons on medication timeline cards
 - [ ] **Front-End (Jibson):** Implement visual 7-day adherence percentage progress ring
 - [ ] **QA (Nove):** Verify stock reduction and dose log persistence in PostgreSQL
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [ ] Marking dose as Taken updates the UI status and reduces inventory stock count in the database
 - [ ] Adherence score accurately calculates compliance percentage
 ```
@@ -438,16 +438,16 @@ Implement one-tap dose logging actions (Taken, Skipped, Snoozed), automatically 
 **State:** `Open`
 
 ```markdown
-## 🎯 Week 12 Objective
+##  Week 12 Objective
 Perform comprehensive cross-platform regression testing, fix outstanding UI/network defects, and compile the final User Manual with multi-device screenshots.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [ ] **QA (Nove):** Execute full regression test suite across Web, Windows Desktop, and Android
 - [ ] **Back-End & Front-End (Francis & Jibson):** Resolve any layout glitches and network retry edge cases
 - [ ] **QA & PM (Nove & Jerold):** Complete User Manual featuring side-by-side screenshots (Web, Desktop, Android)
 - [ ] **PM (Jerold):** GitHub repository audit: verify all PRs merged, clean branches, and complete commit history
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [ ] 0 critical or major defects open across all three platforms
 - [ ] Completed User Manual ready for instructor submission
 ```
@@ -462,15 +462,15 @@ Perform comprehensive cross-platform regression testing, fix outstanding UI/netw
 **State:** `Open` *(Target: 2nd Week of December)*
 
 ```markdown
-## 🎯 Week 13 Objective
+##  Week 13 Objective
 Conduct the live system defense and multi-device demonstration for instructor Mr. Henzon Paul Dionsay.
 
-### 📋 Role Deliverables Breakdown
+###  Role Deliverables Breakdown
 - [ ] **Back-End (Francis):** Initialize live VS Code Port Forwarding Dev Tunnel and demonstrate PostgreSQL data flow
 - [ ] **Front-End (Jibson):** Demonstrate live synchronized application across Web, Windows Desktop, and physical Android phone
 - [ ] **PM & QA (Jerold & Nove):** Deliver defense slide presentation, architecture highlights, and submit final repository
 
-### ✅ Acceptance Criteria
+###  Acceptance Criteria
 - [ ] Flawless live demonstration showing prescription created on one device and alerting on Android phone
 - [ ] Complete GitHub repository history and phase milestones verified by Mr. Henzon Paul Dionsay
 ```
