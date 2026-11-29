@@ -1,12 +1,14 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Centralized Local Notification & Alarm Service (Task 4.1 & 4.2 / Issues #56, #57)
-/// Manages high-priority sound & vibration notifications, timezone conversions,
-/// and instant dosage reminders.
+/// Centralized Local Notification & Alarm Service (Phase 4 Tasks 4.1, 4.2 & 4.3)
+/// Manages Android High-Priority notification channel (mediremind_doses),
+/// runtime permission prompts, recurring daily zoned alarms, and schedule syncing.
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
@@ -168,6 +170,182 @@ class NotificationService {
       body: 'Time to take your scheduled dose (08:00 AM). Tap to log as Taken or Skip.',
       payload: 'test_dose_reminder',
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Recurring Daily Alarm Scheduling & Sync (Task 4.3 / Issue #58)
+  // ---------------------------------------------------------------------------
+
+  /// Schedules a recurring daily medication alarm at the specified TimeOfDay
+  static Future<void> scheduleDoseNotification({
+    required int id,
+    required String title,
+    required String body,
+    required TimeOfDay time,
+    String? payload,
+  }) async {
+    if (!_isInitialized) await init();
+
+    try {
+      final tz.TZDateTime scheduledDate = _nextInstanceOfTime(time);
+
+      await _notificationsPlugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        _notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time, // Recurring daily
+        payload: payload,
+      );
+
+      debugPrint('[NotificationService] Scheduled alarm #$id for $title at ${time.format(null)}');
+    } catch (e) {
+      debugPrint('[NotificationService] Error scheduling alarm #$id: $e');
+    }
+  }
+
+  /// Cancels a specific scheduled dose alarm (Issue #58 cancellation logic)
+  static Future<void> cancelDoseNotification(int id) async {
+    try {
+      await _notificationsPlugin.cancel(id);
+      debugPrint('[NotificationService] Canceled alarm #$id');
+    } catch (e) {
+      debugPrint('[NotificationService] Error canceling alarm #$id: $e');
+    }
+  }
+
+  /// Cancels all scheduled dose alarms
+  static Future<void> cancelAllNotifications() async {
+    try {
+      await _notificationsPlugin.cancelAll();
+      debugPrint('[NotificationService] Canceled all alarms');
+    } catch (e) {
+      debugPrint('[NotificationService] Error canceling all alarms: $e');
+    }
+  }
+
+  /// Iterates over active medication schedules and syncs local device alarms (Issue #58)
+  static Future<void> syncSchedulesWithAlarms(List<dynamic> schedules) async {
+    if (!_isInitialized) await init();
+
+    for (final schedule in schedules) {
+      try {
+        final int id = schedule.id is int ? schedule.id : int.tryParse(schedule.id.toString()) ?? 100;
+        final String medName = schedule.medicineName ?? 'Medication';
+        final String dosage = schedule.dosage ?? '';
+        final String timeStr = schedule.doseTime ?? '08:00 AM';
+
+        final TimeOfDay time = _parseTimeString(timeStr);
+
+        await scheduleDoseNotification(
+          id: id,
+          title: '💊 Medication Reminder: $medName ($dosage)',
+          body: 'Scheduled dose at $timeStr. Don\'t forget to take your medicine!',
+          time: time,
+          payload: 'schedule_id=$id&med_name=$medName',
+        );
+      } catch (e) {
+        debugPrint('[NotificationService] Failed to sync schedule item: $e');
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Runtime Permission Prompt Dialog (Task 4.2 / Issue #57)
+  // ---------------------------------------------------------------------------
+
+  /// Shows an in-app runtime permission prompt on first launch or login (Issue #57)
+  static Future<void> promptPermissionDialogIfNeeded(BuildContext context) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bool alreadyPrompted = prefs.getBool('has_prompted_notification_permission') ?? false;
+
+      if (!alreadyPrompted && context.mounted) {
+        await prefs.setBool('has_prompted_notification_permission', true);
+
+        await showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.notifications_active_rounded, color: Color(0xFF0D9488), size: 24),
+                SizedBox(width: 10),
+                Text('Enable Dose Alarms', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: const Text(
+              'MediRemind needs notification and exact alarm permissions so your medication reminders sound and vibrate on time, even when the app is closed.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Later', style: TextStyle(color: Color(0xFF64748B))),
+              ),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: const Text('Allow Reminders'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  await requestPermissions();
+                },
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[NotificationService] Permission dialog prompt warning: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Internal Helpers
+  // ---------------------------------------------------------------------------
+
+  static tz.TZDateTime _nextInstanceOfTime(TimeOfDay time) {
+    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+    tz.TZDateTime scheduledDate = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      time.hour,
+      time.minute,
+    );
+
+    if (scheduledDate.isBefore(now)) {
+      scheduledDate = scheduledDate.add(const Duration(days: 1));
+    }
+    return scheduledDate;
+  }
+
+  static TimeOfDay _parseTimeString(String timeStr) {
+    try {
+      final clean = timeStr.trim().toUpperCase();
+      final isPm = clean.contains('PM');
+      final parts = clean.replaceAll('AM', '').replaceAll('PM', '').trim().split(':');
+      int hour = int.parse(parts[0]);
+      final int minute = int.parse(parts[1]);
+
+      if (isPm && hour < 12) hour += 12;
+      if (!isPm && hour == 12) hour = 0;
+
+      return TimeOfDay(hour: hour, minute: minute);
+    } catch (_) {
+      return const TimeOfDay(hour: 8, minute: 0);
+    }
   }
 
   static String _getLocalTimezoneName() {

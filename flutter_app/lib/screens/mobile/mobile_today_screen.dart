@@ -4,8 +4,23 @@ import '../../services/medicine_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 
-class MobileTodayScreen extends StatelessWidget {
+class MobileTodayScreen extends StatefulWidget {
   const MobileTodayScreen({super.key});
+
+  @override
+  State<MobileTodayScreen> createState() => _MobileTodayScreenState();
+}
+
+class _MobileTodayScreenState extends State<MobileTodayScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.promptPermissionDialogIfNeeded(context);
+      final schedules = context.read<MedicineService>().schedules;
+      NotificationService.syncSchedulesWithAlarms(schedules);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

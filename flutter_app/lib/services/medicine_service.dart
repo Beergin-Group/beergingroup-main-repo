@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/medicine.dart';
 import '../models/schedule.dart';
 import 'api_service.dart';
+import 'notification_service.dart';
 
 class MedicineService extends ChangeNotifier {
   List<Medicine> _medicines = [];
@@ -298,6 +299,7 @@ class MedicineService extends ChangeNotifier {
       if (response.statusCode == 200) {
         _medicines.removeWhere((m) => m.id == id);
         _schedules.removeWhere((s) => s.medicineId == id);
+        NotificationService.syncSchedulesWithAlarms(_schedules);
         _isConnectedToBackend = true;
         _lastError = null;
         _isLoading = false;
