@@ -5,6 +5,7 @@ import '../../services/medicine_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/skip_reason_dialog.dart';
+import 'mobile_adherence_screen.dart';
 
 class MobileTodayScreen extends StatefulWidget {
   const MobileTodayScreen({super.key});
@@ -65,22 +66,30 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
               }
             },
           ),
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFCCFBF1),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.pie_chart_rounded, size: 14, color: Color(0xFF0D9488)),
-                const SizedBox(width: 4),
-                Text(
-                  '${medService.adherenceRate}%',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF0D9488)),
-                ),
-              ],
+          InkWell(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MobileAdherenceScreen()),
+              );
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFCCFBF1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.pie_chart_rounded, size: 14, color: Color(0xFF0D9488)),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${medService.overallAdherenceRate.toStringAsFixed(0)}%',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF0D9488)),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
