@@ -12,6 +12,7 @@ import 'layouts/responsive_layout.dart';
 import 'layouts/mobile_scaffold.dart';
 import 'layouts/desktop_scaffold.dart';
 import 'screens/login_screen.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,34 +59,10 @@ class MediRemindApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryTeal = Color(0xFF0D9488);
-
     return MaterialApp(
       title: 'MediRemind',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryTeal,
-          primary: primaryTeal,
-          secondary: const Color(0xFF0284C7),
-          surface: Colors.white,
-          background: const Color(0xFFF8FAFC),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        fontFamily: 'Segoe UI',
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          foregroundColor: Color(0xFF0F172A),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-      ),
+      theme: AppTheme.lightTheme,
       home: Consumer<AuthService>(
         builder: (context, auth, _) {
           return auth.isAuthenticated

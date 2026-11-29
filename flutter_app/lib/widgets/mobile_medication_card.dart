@@ -201,9 +201,9 @@ class MobileMedicationCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 14),
-                // +30 Refill Button with 48dp touch height
+                // +30 Refill Button with 48dp touch height (WCAG touch standard)
                 SizedBox(
-                  height: 44,
+                  height: 48,
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('+30 Refill', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),

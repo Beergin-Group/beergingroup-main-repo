@@ -106,7 +106,7 @@ class _AddEditMedicineModalState extends State<AddEditMedicineModal> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         elevation: 16,
         child: Container(
-          width: 580,
+          constraints: const BoxConstraints(maxWidth: 580),
           padding: const EdgeInsets.all(28),
           child: Form(
             key: _formKey,

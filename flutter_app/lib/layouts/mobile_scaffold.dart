@@ -65,8 +65,10 @@ class _MobileScaffoldState extends State<MobileScaffold> {
         notchMargin: 8,
         color: Colors.white,
         elevation: 12,
-        child: SizedBox(
-          height: 64,
+        padding: EdgeInsets.zero,
+        height: 64,
+        child: SafeArea(
+          top: false,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
@@ -112,29 +114,38 @@ class _MobileScaffoldState extends State<MobileScaffold> {
     const activeColor = Color(0xFF0D9488);
     const inactiveColor = Color(0xFF64748B);
 
-    return InkWell(
-      onTap: () => setState(() => _currentIndex = index),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? activeColor : inactiveColor,
-              size: 22,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label Navigation Tab',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 54, minHeight: 48),
+        child: InkWell(
+          onTap: () => setState(() => _currentIndex = index),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  color: isSelected ? activeColor : inactiveColor,
+                  size: 22,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                    color: isSelected ? activeColor : inactiveColor,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: isSelected ? activeColor : inactiveColor,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

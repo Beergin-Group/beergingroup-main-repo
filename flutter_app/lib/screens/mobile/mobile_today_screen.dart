@@ -5,6 +5,7 @@ import '../../services/medicine_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/skip_reason_dialog.dart';
+import '../../widgets/empty_state_widget.dart';
 import 'mobile_adherence_screen.dart';
 
 class MobileTodayScreen extends StatefulWidget {
@@ -156,11 +157,10 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
             const SizedBox(height: 12),
 
             if (medService.schedules.isEmpty)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Text('No doses scheduled for today.', style: TextStyle(color: Color(0xFF94A3B8))),
-                ),
+              const EmptyStateWidget(
+                icon: Icons.event_available_rounded,
+                title: 'No medications scheduled for today',
+                subtitle: 'All your planned doses have been taken, or no reminder schedules are active for today.',
               )
             else
               ...medService.schedules.map((schedule) {
@@ -216,76 +216,86 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                               ],
                             ),
                           ),
-                          // Dynamic Status Badges (Task 4.5 / Issue #60)
-                          if (isTaken)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: const Color(0xFF86EFAC)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.check_circle_rounded, size: 13, color: Color(0xFF16A34A)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    schedule.takenAt != null ? 'TAKEN at ${schedule.takenAt}' : 'TAKEN',
-                                    style: const TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w800, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else if (isSkipped)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEE2E2),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: const Color(0xFFFECACA)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.cancel_rounded, size: 13, color: Color(0xFFDC2626)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    schedule.skipReason != null ? 'SKIPPED: ${schedule.skipReason}' : 'SKIPPED',
-                                    style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else if (isSnoozed)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: const Color(0xFFFDE68A)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.snooze_rounded, size: 13, color: Color(0xFFD97706)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    schedule.snoozedUntil != null ? 'SNOOZED until ${schedule.snoozedUntil}' : 'SNOOZED (+15m)',
-                                    style: const TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.w800, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: const Text('PENDING', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w800, fontSize: 11)),
-                            ),
+                          // Dynamic Status Badges (Task 4.5 / Polish Task 5.2)
+                          Flexible(
+                            child: isTaken
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDCFCE7),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: const Color(0xFF86EFAC)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.check_circle_rounded, size: 13, color: Color(0xFF16A34A)),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            schedule.takenAt != null ? 'TAKEN at ${schedule.takenAt}' : 'TAKEN',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w800, fontSize: 11),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : isSkipped
+                                    ? Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEE2E2),
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(color: const Color(0xFFFECACA)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.cancel_rounded, size: 13, color: Color(0xFFDC2626)),
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                schedule.skipReason != null ? 'SKIPPED: ${schedule.skipReason}' : 'SKIPPED',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800, fontSize: 11),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    : isSnoozed
+                                        ? Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFEF3C7),
+                                              borderRadius: BorderRadius.circular(20),
+                                              border: Border.all(color: const Color(0xFFFDE68A)),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(Icons.snooze_rounded, size: 13, color: Color(0xFFD97706)),
+                                                const SizedBox(width: 4),
+                                                Flexible(
+                                                  child: Text(
+                                                    schedule.snoozedUntil != null ? 'SNOOZED until ${schedule.snoozedUntil}' : 'SNOOZED (+15m)',
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.w800, fontSize: 11),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        : Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF1F5F9),
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            child: const Text('PENDING', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w800, fontSize: 11)),
+                                          ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -370,11 +380,11 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                         // 3 Action Buttons: Skip, Snooze, Taken
                         Row(
                           children: [
-                            // 1. Skip Button (Muted gray with reason dialog)
+                            // 1. Skip Button (Muted gray with reason dialog, 48dp touch target)
                             Expanded(
                               flex: 1,
                               child: SizedBox(
-                                height: 46,
+                                height: 48,
                                 child: OutlinedButton(
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: const Color(0xFF64748B),
@@ -400,11 +410,11 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                             ),
                             const SizedBox(width: 8),
 
-                            // 2. Snooze Button (Amber +15m alarm reschedule)
+                            // 2. Snooze Button (Amber +15m alarm reschedule, 48dp touch target)
                             Expanded(
                               flex: 1,
                               child: SizedBox(
-                                height: 46,
+                                height: 48,
                                 child: OutlinedButton.icon(
                                   icon: const Icon(Icons.snooze_rounded, size: 16, color: Color(0xFFD97706)),
                                   label: const Text('Snooze', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFD97706))),
@@ -433,11 +443,11 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                             ),
                             const SizedBox(width: 8),
 
-                            // 3. Taken Button (Green with checkmark)
+                            // 3. Taken Button (Green with checkmark, 48dp touch target)
                             Expanded(
                               flex: 1,
                               child: SizedBox(
-                                height: 46,
+                                height: 48,
                                 child: ElevatedButton.icon(
                                   icon: const Icon(Icons.check_rounded, size: 16),
                                   label: const Text('Taken', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),

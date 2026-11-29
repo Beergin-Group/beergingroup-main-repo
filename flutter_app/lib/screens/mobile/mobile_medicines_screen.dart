@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../services/medicine_service.dart';
 import '../../widgets/mobile_medication_card.dart';
 import '../../widgets/mobile_bottom_sheets.dart';
+import '../../widgets/empty_state_widget.dart';
 import '../../models/medicine.dart';
 
 class MobileMedicinesScreen extends StatelessWidget {
@@ -109,8 +110,17 @@ class MobileMedicinesScreen extends StatelessWidget {
             // Full-Width Stacked Medication Cards List
             Expanded(
               child: items.isEmpty
-                  ? const Center(
-                      child: Text('No medications found.', style: TextStyle(color: Color(0xFF94A3B8))),
+                  ? EmptyStateWidget(
+                      icon: Icons.medication_outlined,
+                      title: 'No medications found',
+                      subtitle: 'There are no active prescriptions matching your current search or category filter.',
+                      actionLabel: 'Add New Medication',
+                      onAction: () {
+                        showMobileAddEditMedicineSheet(
+                          context: context,
+                          onSave: (newMed) => medService.addMedicine(newMed),
+                        );
+                      },
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.all(16),

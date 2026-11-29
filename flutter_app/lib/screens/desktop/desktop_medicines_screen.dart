@@ -4,6 +4,7 @@ import '../../services/medicine_service.dart';
 import '../../widgets/desktop_medication_card.dart';
 import '../../widgets/add_edit_medicine_modal.dart';
 import '../../widgets/delete_confirmation_dialog.dart';
+import '../../widgets/empty_state_widget.dart';
 import '../../models/medicine.dart';
 
 class DesktopMedicinesScreen extends StatelessWidget {
@@ -346,26 +347,15 @@ class DesktopMedicinesScreen extends StatelessWidget {
           // Multi-Column Responsive Desktop Grid
           Expanded(
             child: items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.search_off_rounded, size: 54, color: Color(0xFFCBD5E1)),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'No medications match your filter.',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () {
-                            medService.setSearchQuery('');
-                            medService.setSelectedForm('All');
-                          },
-                          child: const Text('Reset Search & Filters'),
-                        ),
-                      ],
-                    ),
+                ? EmptyStateWidget(
+                    icon: Icons.search_off_rounded,
+                    title: 'No medications match your filter',
+                    subtitle: 'Try clearing the search query or selecting a different medication form category.',
+                    actionLabel: 'Reset Search & Filters',
+                    onAction: () {
+                      medService.setSearchQuery('');
+                      medService.setSelectedForm('All');
+                    },
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {

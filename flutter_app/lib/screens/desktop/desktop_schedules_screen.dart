@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/medicine_service.dart';
+import '../../widgets/empty_state_widget.dart';
 
 class DesktopSchedulesScreen extends StatelessWidget {
   const DesktopSchedulesScreen({super.key});
@@ -38,11 +39,10 @@ class DesktopSchedulesScreen extends StatelessWidget {
           const SizedBox(height: 28),
 
           if (grouped.isEmpty)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 60),
-                child: Text('No active schedules configured.', style: TextStyle(color: Color(0xFF94A3B8))),
-              ),
+            const EmptyStateWidget(
+              icon: Icons.calendar_today_rounded,
+              title: 'No active schedules configured',
+              subtitle: 'Add dose reminder times to your prescriptions to manage your daily schedule.',
             )
           else
             ListView.builder(
