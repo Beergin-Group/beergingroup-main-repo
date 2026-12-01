@@ -30,8 +30,8 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ addToast, removeToast, toast }}>
       {children}
-      {/* Top-Center Toast Container */}
-      <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] flex flex-col items-center gap-2.5 pointer-events-none w-full max-w-md px-4">
+      {/* Top-Center Toast Container (z-40 sits below active z-[100] Modals; pointer-events-none prevents blocking) */}
+      <div className="fixed top-5 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2.5 pointer-events-none w-full max-w-md px-4">
         {toasts.map((t) => {
           let bgStyle = 'bg-slate-900 text-white border-slate-700'
           let icon = 'ℹ️'
@@ -49,7 +49,7 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold tracking-wide w-full transition-all duration-300 animate-slide-down ${bgStyle}`}
+              className={`pointer-events-none flex items-center justify-between gap-3 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold tracking-wide w-full transition-all duration-300 animate-slide-down ${bgStyle}`}
               role="alert"
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -59,8 +59,9 @@ export function ToastProvider({ children }) {
                 <span className="truncate break-words">{t.message}</span>
               </div>
               <button
+                type="button"
                 onClick={() => removeToast(t.id)}
-                className="text-white/70 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors flex-shrink-0 text-sm leading-none"
+                className="pointer-events-auto text-white/70 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors flex-shrink-0 text-sm leading-none"
                 aria-label="Close toast"
               >
                 ✕
