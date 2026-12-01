@@ -3,7 +3,7 @@ const db = require('../config/db');
 const Caregiver = {
   async findByCaregiver(caregiverId) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM dependents WHERE caregiver_id = $1 ORDER BY id ASC', [caregiverId]);
+      const res = await db.getPgPool().query('SELECT * FROM "MediRemind".dependents WHERE caregiver_id = $1 ORDER BY id ASC', [caregiverId]);
       return res.rows;
     }
     return db.getStore().dependents.filter(d => Number(d.caregiver_id) === Number(caregiverId));
@@ -11,7 +11,7 @@ const Caregiver = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM dependents WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM "MediRemind".dependents WHERE id = $1', [id]);
       return res.rows[0] || null;
     }
     return db.getStore().dependents.find(d => Number(d.id) === Number(id)) || null;
@@ -20,7 +20,7 @@ const Caregiver = {
   async findDuplicate(caregiverId, name, excludeId = null) {
     const trimmed = (name || '').trim().toLowerCase();
     if (db.getDriver() === 'postgres') {
-      let q = 'SELECT * FROM dependents WHERE caregiver_id = $1 AND LOWER(TRIM(name)) = $2';
+      let q = 'SELECT * FROM "MediRemind".dependents WHERE caregiver_id = $1 AND LOWER(TRIM(name)) = $2';
       const params = [caregiverId, trimmed];
       if (excludeId) {
         q += ' AND id != $3';
@@ -39,7 +39,7 @@ const Caregiver = {
   async create(data) {
     if (db.getDriver() === 'postgres') {
       const res = await db.getPgPool().query(
-        `INSERT INTO dependents (caregiver_id, name, relationship, custom_relationship, email, age, address, date_of_birth, emergency_contact, notes)
+        `INSERT INTO "MediRemind".dependents (caregiver_id, name, relationship, custom_relationship, email, age, address, date_of_birth, emergency_contact, notes)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
         [
           data.caregiver_id,
@@ -92,7 +92,7 @@ const Caregiver = {
       }
       if (!fields.length) return null;
       values.push(id, caregiverId);
-      const q = `UPDATE dependents SET ${fields.join(', ')} WHERE id = $${i} AND caregiver_id = $${i + 1} RETURNING *`;
+      const q = `UPDATE "MediRemind".dependents SET ${fields.join(', ')} WHERE id = $${i} AND caregiver_id = $${i + 1} RETURNING *`;
       const res = await db.getPgPool().query(q, values);
       return res.rows[0] || null;
     }
@@ -110,7 +110,7 @@ const Caregiver = {
 
   async delete(id, caregiverId) {
     if (db.getDriver() === 'postgres') {
-      await db.getPgPool().query('DELETE FROM dependents WHERE id = $1 AND caregiver_id = $2', [id, caregiverId]);
+      await db.getPgPool().query('DELETE FROM "MediRemind".dependents WHERE id = $1 AND caregiver_id = $2', [id, caregiverId]);
       return true;
     }
     const store = db.getStore();
