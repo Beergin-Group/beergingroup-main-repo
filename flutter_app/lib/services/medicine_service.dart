@@ -459,14 +459,35 @@ class MedicineService extends ChangeNotifier {
     notifyListeners();
 
     // Wire to backend POST /api/doses/log
-    await logDose(
+    final responseData = await logDose(
       medicineId: current.medicineId,
       scheduleId: current.id,
       scheduledTime: current.doseTime,
       status: 'TAKEN',
     );
 
+    if (responseData != null && responseData['stock_count'] != null && medIdx != -1) {
+      final serverStock = int.tryParse(responseData['stock_count'].toString());
+      if (serverStock != null) {
+        _medicines[medIdx] = _medicines[medIdx].copyWith(
+          stockCount: serverStock < 0 ? 0 : serverStock,
+        );
+        notifyListeners();
+      }
+    }
+
     return true;
+  }
+
+  /// Returns a low-stock warning message if the medicine's stock is <= 5 (Issue #62)
+  String? getLowStockWarningMessage(int medicineId) {
+    final medIdx = _medicines.indexWhere((m) => m.id == medicineId);
+    if (medIdx == -1) return null;
+    final med = _medicines[medIdx];
+    if (med.stockCount <= 5) {
+      return 'Low stock: ${med.stockCount} pills remaining. Refill soon!';
+    }
+    return null;
   }
 
   /// Marks a scheduled dose as Skipped with a documented reason

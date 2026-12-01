@@ -453,11 +453,18 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                                     await medService.markDoseTaken(schedule.id);
                                     if (mounted) {
                                       setState(() => _loadingScheduleId = null);
+                                      final lowStockMsg = medService.getLowStockWarningMessage(schedule.medicineId);
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
-                                          content: Text('✅ ${schedule.medicineName} recorded as TAKEN!'),
-                                          backgroundColor: const Color(0xFF10B981),
-                                          duration: const Duration(seconds: 2),
+                                          content: Text(
+                                            lowStockMsg != null
+                                                ? '⚠️ ${schedule.medicineName} taken — $lowStockMsg'
+                                                : '✅ ${schedule.medicineName} recorded as TAKEN!',
+                                          ),
+                                          backgroundColor: lowStockMsg != null
+                                              ? const Color(0xFFF59E0B)
+                                              : const Color(0xFF10B981),
+                                          duration: Duration(seconds: lowStockMsg != null ? 4 : 2),
                                         ),
                                       );
                                     }
