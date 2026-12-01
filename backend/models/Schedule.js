@@ -32,7 +32,7 @@ const Schedule = {
         SELECT s.*, m.name as medicine_name, m.dosage, m.form, m.color, m.shape, m.icon, m.stock_count, m.instructions
         FROM mediremind.schedules s
         JOIN mediremind.medicines m ON s.medicine_id = m.id
-        WHERE s.user_id = $1
+        WHERE s.user_id = $1 AND s.deleted_at IS NULL AND m.deleted_at IS NULL
       `;
       const params = [userId];
       if (dependentId !== null) {
@@ -71,7 +71,7 @@ const Schedule = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM mediremind.schedules WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.schedules WHERE id = $1 AND deleted_at IS NULL', [id]);
       if (!res.rows[0]) return null;
       const r = res.rows[0];
       return {
@@ -100,6 +100,8 @@ const Schedule = {
           AND frequency_type = $4
           AND start_date = $5
           AND dose_times = $6
+          AND is_active = TRUE
+          AND deleted_at IS NULL
       `;
       const params = [userId, dependentId || null, medicine_id, frequency_type || 'daily', start_date, timesJson];
       if (excludeId) {

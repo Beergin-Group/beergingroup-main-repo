@@ -3,7 +3,7 @@ const db = require('../config/db');
 const Caregiver = {
   async findByCaregiver(caregiverId) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM mediremind.dependents WHERE caregiver_id = $1 ORDER BY id ASC', [caregiverId]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.dependents WHERE caregiver_id = $1 AND deleted_at IS NULL ORDER BY id ASC', [caregiverId]);
       return res.rows;
     }
     return db.getStore().dependents.filter(d => Number(d.caregiver_id) === Number(caregiverId));
@@ -11,7 +11,7 @@ const Caregiver = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM mediremind.dependents WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.dependents WHERE id = $1 AND deleted_at IS NULL', [id]);
       return res.rows[0] || null;
     }
     return db.getStore().dependents.find(d => Number(d.id) === Number(id)) || null;
@@ -20,7 +20,7 @@ const Caregiver = {
   async findDuplicate(caregiverId, name, excludeId = null) {
     const trimmed = (name || '').trim().toLowerCase();
     if (db.getDriver() === 'postgres') {
-      let q = 'SELECT * FROM mediremind.dependents WHERE caregiver_id = $1 AND LOWER(TRIM(name)) = $2';
+      let q = 'SELECT * FROM mediremind.dependents WHERE caregiver_id = $1 AND LOWER(TRIM(name)) = $2 AND deleted_at IS NULL';
       const params = [caregiverId, trimmed];
       if (excludeId) {
         q += ' AND id != $3';

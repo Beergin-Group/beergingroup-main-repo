@@ -28,7 +28,7 @@ async function seed() {
   if (isPostgres) {
     const pool = db.getPgPool();
     // Clear existing tables
-    await pool.query('TRUNCATE TABLE mediremind.dose_logs, mediremind.schedules, mediremind.medicines, mediremind.dependents, mediremind.users RESTART IDENTITY CASCADE');
+    await pool.query('TRUNCATE TABLE mediremind.audit_logs, mediremind.refill_transactions, mediremind.dose_logs, mediremind.schedules, mediremind.medicines, mediremind.dependents, mediremind.users RESTART IDENTITY CASCADE');
   }
 
   // 1. Users

@@ -7,7 +7,7 @@ const Medicine = {
 
   async findByUser(userId, dependentId = null) {
     if (db.getDriver() === 'postgres') {
-      let q = 'SELECT * FROM mediremind.medicines WHERE user_id = $1';
+      let q = 'SELECT * FROM mediremind.medicines WHERE user_id = $1 AND deleted_at IS NULL';
       const params = [userId];
       if (dependentId !== null) {
         q += ' AND dependent_id = $2';
@@ -26,7 +26,7 @@ const Medicine = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM mediremind.medicines WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.medicines WHERE id = $1 AND deleted_at IS NULL', [id]);
       return res.rows[0] || null;
     }
     return db.getStore().medicines.find(m => Number(m.id) === Number(id)) || null;
@@ -47,6 +47,7 @@ const Medicine = {
           AND LOWER(TRIM(dosage)) = $4
           AND LOWER(form) = $5
           AND LOWER(color) = $6
+          AND deleted_at IS NULL
       `;
       const params = [userId, dependentId || null, cleanName, cleanDosage, cleanForm, cleanColor];
       if (excludeId) {
@@ -135,7 +136,7 @@ const Medicine = {
       }
       if (!fields.length) return null;
       values.push(id, userId);
-      const q = `UPDATE mediremind.medicines SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} RETURNING *`;
+      const q = `UPDATE mediremind.medicines SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} AND deleted_at IS NULL RETURNING *`;
       const res = await db.getPgPool().query(q, values);
       return res.rows[0] || null;
     }
@@ -165,11 +166,15 @@ const Medicine = {
     return null;
   },
 
-  async refillStock(id, userId, amount) {
+  async refillStock(id, userId, amount, { unit_cost = 0, pharmacy_name = 'Local Pharmacy', notes = null } = {}) {
     if (db.getDriver() === 'postgres') {
+      await db.getPgPool().query(
+        'CALL mediremind.sp_process_prescription_refill($1, $2, $3, $4, $5, $6)',
+        [id, userId, Number(amount), Number(unit_cost) || 0, pharmacy_name, notes]
+      );
       const res = await db.getPgPool().query(
-        'UPDATE mediremind.medicines SET stock_count = stock_count + $1 WHERE id = $2 AND user_id = $3 RETURNING *',
-        [amount, id, userId]
+        'SELECT * FROM mediremind.medicines WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL',
+        [id, userId]
       );
       return res.rows[0] || null;
     }
@@ -185,8 +190,8 @@ const Medicine = {
 
   async delete(id, userId) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('DELETE FROM mediremind.medicines WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
-      return res.rowCount > 0;
+      await db.getPgPool().query('CALL mediremind.sp_soft_delete_medicine($1, $2)', [id, userId]);
+      return true;
     }
     const store = db.getStore();
     const lenBefore = store.medicines.length;

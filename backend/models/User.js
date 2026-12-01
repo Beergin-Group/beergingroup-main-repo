@@ -3,7 +3,7 @@ const db = require('../config/db');
 const User = {
   async findByEmail(email) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM mediremind.users WHERE LOWER(email) = LOWER($1)', [email]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL', [email]);
       return res.rows[0] || null;
     }
     return db.getStore().users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
@@ -11,7 +11,7 @@ const User = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT id, name, email, role, phone, created_at FROM mediremind.users WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT id, name, email, role, phone, created_at FROM mediremind.users WHERE id = $1 AND deleted_at IS NULL', [id]);
       return res.rows[0] || null;
     }
     const u = db.getStore().users.find(u => Number(u.id) === Number(id));
@@ -22,7 +22,7 @@ const User = {
 
   async findByIdWithPassword(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM mediremind.users WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.users WHERE id = $1 AND deleted_at IS NULL', [id]);
       return res.rows[0] || null;
     }
     return db.getStore().users.find(u => Number(u.id) === Number(id)) || null;
@@ -56,7 +56,7 @@ const User = {
 
   async findAll() {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT id, name, email, role, phone, created_at FROM mediremind.users ORDER BY id ASC');
+      const res = await db.getPgPool().query('SELECT id, name, email, role, phone, created_at FROM mediremind.users WHERE deleted_at IS NULL ORDER BY id ASC');
       return res.rows;
     }
     return db.getStore().users.map(({ password_hash, ...rest }) => rest);
