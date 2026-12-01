@@ -7,7 +7,7 @@ const Medicine = {
 
   async findByUser(userId, dependentId = null) {
     if (db.getDriver() === 'postgres') {
-      let q = 'SELECT * FROM "MediRemind".medicines WHERE user_id = $1';
+      let q = 'SELECT * FROM mediremind.medicines WHERE user_id = $1';
       const params = [userId];
       if (dependentId !== null) {
         q += ' AND dependent_id = $2';
@@ -26,7 +26,7 @@ const Medicine = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM "MediRemind".medicines WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.medicines WHERE id = $1', [id]);
       return res.rows[0] || null;
     }
     return db.getStore().medicines.find(m => Number(m.id) === Number(id)) || null;
@@ -40,7 +40,7 @@ const Medicine = {
 
     if (db.getDriver() === 'postgres') {
       let q = `
-        SELECT * FROM "MediRemind".medicines 
+        SELECT * FROM mediremind.medicines 
         WHERE user_id = $1 
           AND (dependent_id IS NOT DISTINCT FROM $2)
           AND LOWER(TRIM(name)) = $3
@@ -78,7 +78,7 @@ const Medicine = {
     const formVal = VALID_FORMS.includes(med.form) ? med.form : 'tablet';
     if (db.getDriver() === 'postgres') {
       const res = await db.getPgPool().query(
-        `INSERT INTO "MediRemind".medicines (user_id, dependent_id, name, dosage, form, instructions, stock_count, low_stock_threshold, color, shape, icon)
+        `INSERT INTO mediremind.medicines (user_id, dependent_id, name, dosage, form, instructions, stock_count, low_stock_threshold, color, shape, icon)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
         [
           med.user_id,
@@ -135,7 +135,7 @@ const Medicine = {
       }
       if (!fields.length) return null;
       values.push(id, userId);
-      const q = `UPDATE "MediRemind".medicines SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} RETURNING *`;
+      const q = `UPDATE mediremind.medicines SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} RETURNING *`;
       const res = await db.getPgPool().query(q, values);
       return res.rows[0] || null;
     }
@@ -150,7 +150,7 @@ const Medicine = {
   async decrementStock(id, count = 1) {
     if (db.getDriver() === 'postgres') {
       const res = await db.getPgPool().query(
-        'UPDATE "MediRemind".medicines SET stock_count = GREATEST(0, stock_count - $1) WHERE id = $2 RETURNING *',
+        'UPDATE mediremind.medicines SET stock_count = GREATEST(0, stock_count - $1) WHERE id = $2 RETURNING *',
         [count, id]
       );
       return res.rows[0] || null;
@@ -168,7 +168,7 @@ const Medicine = {
   async refillStock(id, userId, amount) {
     if (db.getDriver() === 'postgres') {
       const res = await db.getPgPool().query(
-        'UPDATE "MediRemind".medicines SET stock_count = stock_count + $1 WHERE id = $2 AND user_id = $3 RETURNING *',
+        'UPDATE mediremind.medicines SET stock_count = stock_count + $1 WHERE id = $2 AND user_id = $3 RETURNING *',
         [amount, id, userId]
       );
       return res.rows[0] || null;
@@ -185,7 +185,7 @@ const Medicine = {
 
   async delete(id, userId) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('DELETE FROM "MediRemind".medicines WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
+      const res = await db.getPgPool().query('DELETE FROM mediremind.medicines WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
       return res.rowCount > 0;
     }
     const store = db.getStore();

@@ -14,7 +14,7 @@ module.exports = {
     host: process.env.PG_HOST || 'localhost',
     port: parseInt(process.env.PG_PORT, 10) || 5432,
     database: process.env.PG_DATABASE || 'mediremind',
-    schema: process.env.PG_SCHEMA || 'MediRemind',
+    schema: process.env.PG_SCHEMA || 'mediremind',
     ssl: process.env.PG_SSL === 'true' ? { rejectUnauthorized: false } : false
   }
 };

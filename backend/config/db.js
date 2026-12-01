@@ -46,22 +46,22 @@ async function tryConnectPostgres() {
   }
 
   try {
-    const pgSchema = (config.pg.schema || 'MediRemind').replace(/"/g, '');
+    const pgSchema = (config.pg.schema || 'mediremind').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
     const testPool = new Pool({
       host: config.pg.host,
       port: config.pg.port,
       user: config.pg.user,
       password: config.pg.password,
       database: config.pg.database,
-      options: `-c search_path="${pgSchema}"`,
+      options: `-c search_path=${pgSchema}`,
       connectionTimeoutMillis: 2500
     });
 
     await testPool.query('SELECT 1');
     pgPool = testPool;
 
-    await pgPool.query(`CREATE SCHEMA IF NOT EXISTS "${pgSchema}"`);
-    await pgPool.query(`SET search_path TO "${pgSchema}"`);
+    await pgPool.query(`CREATE SCHEMA IF NOT EXISTS ${pgSchema}`);
+    await pgPool.query(`SET search_path TO ${pgSchema}`);
 
     const schemaPath = path.join(dataDir, 'schema.sql');
     if (fs.existsSync(schemaPath)) {
@@ -70,7 +70,7 @@ async function tryConnectPostgres() {
     }
 
     activeDriver = 'postgres';
-    console.log(`[Database] Connected to PostgreSQL at ${config.pg.host}:${config.pg.port}/${config.pg.database} (schema: "${pgSchema}")`);
+    console.log(`[Database] Connected to PostgreSQL at ${config.pg.host}:${config.pg.port}/${config.pg.database} (schema: ${pgSchema})`);
     return true;
   } catch (err) {
     console.warn(`[Database] PostgreSQL unavailable (${err.message}). Using persistent JSON storage (${jsonFilePath}).`);

@@ -30,8 +30,8 @@ const Schedule = {
     if (db.getDriver() === 'postgres') {
       let q = `
         SELECT s.*, m.name as medicine_name, m.dosage, m.form, m.color, m.shape, m.icon, m.stock_count, m.instructions
-        FROM "MediRemind".schedules s
-        JOIN "MediRemind".medicines m ON s.medicine_id = m.id
+        FROM mediremind.schedules s
+        JOIN mediremind.medicines m ON s.medicine_id = m.id
         WHERE s.user_id = $1
       `;
       const params = [userId];
@@ -71,7 +71,7 @@ const Schedule = {
 
   async findById(id) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('SELECT * FROM "MediRemind".schedules WHERE id = $1', [id]);
+      const res = await db.getPgPool().query('SELECT * FROM mediremind.schedules WHERE id = $1', [id]);
       if (!res.rows[0]) return null;
       const r = res.rows[0];
       return {
@@ -93,7 +93,7 @@ const Schedule = {
 
     if (db.getDriver() === 'postgres') {
       let q = `
-        SELECT * FROM "MediRemind".schedules
+        SELECT * FROM mediremind.schedules
         WHERE user_id = $1
           AND (dependent_id IS NOT DISTINCT FROM $2)
           AND medicine_id = $3
@@ -134,7 +134,7 @@ const Schedule = {
 
     if (db.getDriver() === 'postgres') {
       const res = await db.getPgPool().query(
-        `INSERT INTO "MediRemind".schedules (medicine_id, user_id, dependent_id, frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, is_active)
+        `INSERT INTO mediremind.schedules (medicine_id, user_id, dependent_id, frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, is_active)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
         [
           data.medicine_id,
@@ -192,7 +192,7 @@ const Schedule = {
       }
       if (!fields.length) return null;
       values.push(id, userId);
-      const q = `UPDATE "MediRemind".schedules SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} RETURNING *`;
+      const q = `UPDATE mediremind.schedules SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} RETURNING *`;
       const res = await db.getPgPool().query(q, values);
       if (!res.rows[0]) return null;
       const r = res.rows[0];
@@ -212,7 +212,7 @@ const Schedule = {
 
   async delete(id, userId) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query('DELETE FROM "MediRemind".schedules WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
+      const res = await db.getPgPool().query('DELETE FROM mediremind.schedules WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
       return res.rowCount > 0;
     }
     const store = db.getStore();

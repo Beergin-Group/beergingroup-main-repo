@@ -7,34 +7,34 @@
 -- ====================================================================
 
 -- 0. CREATE & TARGET SCHEMA
-CREATE SCHEMA IF NOT EXISTS "MediRemind";
-SET search_path TO "MediRemind";
+CREATE SCHEMA IF NOT EXISTS mediremind;
+SET search_path TO mediremind;
 
 -- 1. DROP EXISTING TRIGGERS, PROCEDURES, FUNCTIONS & TABLES (IF RE-CREATING)
-DROP TRIGGER IF EXISTS trg_prevent_duplicate_medicine ON "MediRemind".medicines;
-DROP TRIGGER IF EXISTS trg_prevent_duplicate_dependent ON "MediRemind".dependents;
-DROP TRIGGER IF EXISTS trg_prevent_duplicate_schedule ON "MediRemind".schedules;
-DROP TRIGGER IF EXISTS trg_guard_dose_log_status ON "MediRemind".dose_logs;
+DROP TRIGGER IF EXISTS trg_prevent_duplicate_medicine ON mediremind.medicines;
+DROP TRIGGER IF EXISTS trg_prevent_duplicate_dependent ON mediremind.dependents;
+DROP TRIGGER IF EXISTS trg_prevent_duplicate_schedule ON mediremind.schedules;
+DROP TRIGGER IF EXISTS trg_guard_dose_log_status ON mediremind.dose_logs;
 
-DROP FUNCTION IF EXISTS "MediRemind".trg_fn_prevent_duplicate_medicine();
-DROP FUNCTION IF EXISTS "MediRemind".trg_fn_prevent_duplicate_dependent();
-DROP FUNCTION IF EXISTS "MediRemind".trg_fn_prevent_duplicate_schedule();
-DROP FUNCTION IF EXISTS "MediRemind".trg_fn_guard_dose_log_status();
-DROP FUNCTION IF EXISTS "MediRemind".fn_calculate_adherence_rate(INTEGER, DATE, DATE);
-DROP FUNCTION IF EXISTS "MediRemind".fn_get_skipped_doses(INTEGER, INTEGER);
-DROP FUNCTION IF EXISTS "MediRemind".fn_is_dose_time_valid(TIMESTAMP WITH TIME ZONE, INTEGER);
+DROP FUNCTION IF EXISTS mediremind.trg_fn_prevent_duplicate_medicine();
+DROP FUNCTION IF EXISTS mediremind.trg_fn_prevent_duplicate_dependent();
+DROP FUNCTION IF EXISTS mediremind.trg_fn_prevent_duplicate_schedule();
+DROP FUNCTION IF EXISTS mediremind.trg_fn_guard_dose_log_status();
+DROP FUNCTION IF EXISTS mediremind.fn_calculate_adherence_rate(INTEGER, DATE, DATE);
+DROP FUNCTION IF EXISTS mediremind.fn_get_skipped_doses(INTEGER, INTEGER);
+DROP FUNCTION IF EXISTS mediremind.fn_is_dose_time_valid(TIMESTAMP WITH TIME ZONE, INTEGER);
 
-DROP PROCEDURE IF EXISTS "MediRemind".sp_mark_dose_taken(INTEGER, TEXT);
-DROP PROCEDURE IF EXISTS "MediRemind".sp_auto_skip_overdue_doses(INTERVAL);
+DROP PROCEDURE IF EXISTS mediremind.sp_mark_dose_taken(INTEGER, TEXT);
+DROP PROCEDURE IF EXISTS mediremind.sp_auto_skip_overdue_doses(INTERVAL);
 
-DROP TABLE IF EXISTS "MediRemind".dose_logs CASCADE;
-DROP TABLE IF EXISTS "MediRemind".schedules CASCADE;
-DROP TABLE IF EXISTS "MediRemind".medicines CASCADE;
-DROP TABLE IF EXISTS "MediRemind".dependents CASCADE;
-DROP TABLE IF EXISTS "MediRemind".users CASCADE;
+DROP TABLE IF EXISTS mediremind.dose_logs CASCADE;
+DROP TABLE IF EXISTS mediremind.schedules CASCADE;
+DROP TABLE IF EXISTS mediremind.medicines CASCADE;
+DROP TABLE IF EXISTS mediremind.dependents CASCADE;
+DROP TABLE IF EXISTS mediremind.users CASCADE;
 
 -- 2. CREATE TABLES
-CREATE TABLE "MediRemind".users (
+CREATE TABLE mediremind.users (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) UNIQUE NOT NULL,
@@ -44,9 +44,9 @@ CREATE TABLE "MediRemind".users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE "MediRemind".dependents (
+CREATE TABLE mediremind.dependents (
     id SERIAL PRIMARY KEY,
-    caregiver_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
+    caregiver_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
     relationship VARCHAR(50) DEFAULT 'Family Member',
     custom_relationship VARCHAR(100),
@@ -59,10 +59,10 @@ CREATE TABLE "MediRemind".dependents (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE "MediRemind".medicines (
+CREATE TABLE mediremind.medicines (
     id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
-    dependent_id INTEGER REFERENCES "MediRemind".dependents(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
+    dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     name VARCHAR(150) NOT NULL,
     dosage VARCHAR(50) NOT NULL,
     form VARCHAR(30) DEFAULT 'tablet' CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'other')),
@@ -75,11 +75,11 @@ CREATE TABLE "MediRemind".medicines (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE "MediRemind".schedules (
+CREATE TABLE mediremind.schedules (
     id SERIAL PRIMARY KEY,
-    medicine_id INTEGER NOT NULL REFERENCES "MediRemind".medicines(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
-    dependent_id INTEGER REFERENCES "MediRemind".dependents(id) ON DELETE CASCADE,
+    medicine_id INTEGER NOT NULL REFERENCES mediremind.medicines(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
+    dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     frequency_type VARCHAR(30) NOT NULL DEFAULT 'daily' CHECK (frequency_type IN ('daily', 'every_x_hours', 'specific_days', 'as_needed')),
     frequency_value VARCHAR(100) DEFAULT '1',
     dose_times TEXT DEFAULT '[]', -- JSON array of strings e.g. '["08:00", "20:00"]' or '[]' for as_needed
@@ -90,12 +90,12 @@ CREATE TABLE "MediRemind".schedules (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE "MediRemind".dose_logs (
+CREATE TABLE mediremind.dose_logs (
     id SERIAL PRIMARY KEY,
-    schedule_id INTEGER REFERENCES "MediRemind".schedules(id) ON DELETE CASCADE,
-    medicine_id INTEGER NOT NULL REFERENCES "MediRemind".medicines(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
-    dependent_id INTEGER REFERENCES "MediRemind".dependents(id) ON DELETE CASCADE,
+    schedule_id INTEGER REFERENCES mediremind.schedules(id) ON DELETE CASCADE,
+    medicine_id INTEGER NOT NULL REFERENCES mediremind.medicines(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
+    dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     scheduled_time TIMESTAMP WITH TIME ZONE NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('taken', 'skipped', 'snoozed', 'pending', 'upcoming')),
     recorded_at TIMESTAMP WITH TIME ZONE,
@@ -104,20 +104,20 @@ CREATE TABLE "MediRemind".dose_logs (
 );
 
 -- Indices for rapid querying
-CREATE INDEX idx_medicines_user_id ON "MediRemind".medicines(user_id);
-CREATE INDEX idx_medicines_dependent_id ON "MediRemind".medicines(dependent_id);
-CREATE INDEX idx_schedules_medicine_id ON "MediRemind".schedules(medicine_id);
-CREATE INDEX idx_schedules_user_id ON "MediRemind".schedules(user_id);
-CREATE INDEX idx_dose_logs_scheduled_time ON "MediRemind".dose_logs(scheduled_time);
-CREATE INDEX idx_dose_logs_status ON "MediRemind".dose_logs(status);
-CREATE INDEX idx_dependents_caregiver_id ON "MediRemind".dependents(caregiver_id);
+CREATE INDEX idx_medicines_user_id ON mediremind.medicines(user_id);
+CREATE INDEX idx_medicines_dependent_id ON mediremind.medicines(dependent_id);
+CREATE INDEX idx_schedules_medicine_id ON mediremind.schedules(medicine_id);
+CREATE INDEX idx_schedules_user_id ON mediremind.schedules(user_id);
+CREATE INDEX idx_dose_logs_scheduled_time ON mediremind.dose_logs(scheduled_time);
+CREATE INDEX idx_dose_logs_status ON mediremind.dose_logs(status);
+CREATE INDEX idx_dependents_caregiver_id ON mediremind.dependents(caregiver_id);
 
 -- ====================================================================
 -- 3. FUNCTIONS
 -- ====================================================================
 
 -- Function 1: Calculate Adherence Rate Percentage
-CREATE OR REPLACE FUNCTION "MediRemind".fn_calculate_adherence_rate(
+CREATE OR REPLACE FUNCTION mediremind.fn_calculate_adherence_rate(
     p_user_id INTEGER,
     p_start_date DATE DEFAULT NULL,
     p_end_date DATE DEFAULT NULL
@@ -132,7 +132,7 @@ BEGIN
         COUNT(*) FILTER (WHERE status = 'taken'),
         COUNT(*)
     INTO v_taken_count, v_total_count
-    FROM "MediRemind".dose_logs
+    FROM mediremind.dose_logs
     WHERE user_id = p_user_id
       AND (p_start_date IS NULL OR scheduled_time >= p_start_date)
       AND (p_end_date IS NULL OR scheduled_time <= (p_end_date + INTERVAL '1 day' - INTERVAL '1 second'));
@@ -148,7 +148,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Function 2: Query All Skipped Doses with Medicine Metadata
-CREATE OR REPLACE FUNCTION "MediRemind".fn_get_skipped_doses(
+CREATE OR REPLACE FUNCTION mediremind.fn_get_skipped_doses(
     p_user_id INTEGER,
     p_dependent_id INTEGER DEFAULT NULL
 )
@@ -171,8 +171,8 @@ BEGIN
         dl.scheduled_time,
         dl.recorded_at,
         dl.notes
-    FROM "MediRemind".dose_logs dl
-    JOIN "MediRemind".medicines m ON dl.medicine_id = m.id
+    FROM mediremind.dose_logs dl
+    JOIN mediremind.medicines m ON dl.medicine_id = m.id
     WHERE dl.user_id = p_user_id
       AND dl.status = 'skipped'
       AND (
@@ -184,7 +184,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Function 3: Validate if current timestamp is eligible to take dose (not excessively early)
-CREATE OR REPLACE FUNCTION "MediRemind".fn_is_dose_time_valid(
+CREATE OR REPLACE FUNCTION mediremind.fn_is_dose_time_valid(
     p_scheduled_time TIMESTAMP WITH TIME ZONE,
     p_early_window_minutes INTEGER DEFAULT 30
 )
@@ -203,7 +203,7 @@ $$ LANGUAGE plpgsql;
 -- ====================================================================
 
 -- Procedure 1: Mark dose as taken and automatically decrement stock
-CREATE OR REPLACE PROCEDURE "MediRemind".sp_mark_dose_taken(
+CREATE OR REPLACE PROCEDURE mediremind.sp_mark_dose_taken(
     p_dose_log_id INTEGER,
     p_notes TEXT DEFAULT NULL
 )
@@ -213,7 +213,7 @@ DECLARE
     v_curr_status VARCHAR(20);
 BEGIN
     SELECT medicine_id, status INTO v_med_id, v_curr_status
-    FROM "MediRemind".dose_logs
+    FROM mediremind.dose_logs
     WHERE id = p_dose_log_id;
 
     IF NOT FOUND THEN
@@ -224,26 +224,26 @@ BEGIN
         RAISE EXCEPTION 'Cannot mark skipped dose as taken directly. Reset required.';
     END IF;
 
-    UPDATE "MediRemind".dose_logs
+    UPDATE mediremind.dose_logs
     SET status = 'taken',
         recorded_at = CURRENT_TIMESTAMP,
         notes = COALESCE(p_notes, notes)
     WHERE id = p_dose_log_id;
 
     -- Decrement stock count
-    UPDATE "MediRemind".medicines
+    UPDATE mediremind.medicines
     SET stock_count = GREATEST(0, stock_count - 1)
     WHERE id = v_med_id;
 END;
 $$;
 
 -- Procedure 2: Auto-mark overdue pending doses as skipped
-CREATE OR REPLACE PROCEDURE "MediRemind".sp_auto_skip_overdue_doses(
+CREATE OR REPLACE PROCEDURE mediremind.sp_auto_skip_overdue_doses(
     p_threshold_interval INTERVAL DEFAULT INTERVAL '4 hours'
 )
 LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE "MediRemind".dose_logs
+    UPDATE mediremind.dose_logs
     SET status = 'skipped',
         notes = CASE 
             WHEN notes IS NULL OR notes = '' THEN 'Automatically marked as skipped: overdue beyond schedule grace period.'
@@ -259,11 +259,11 @@ $$;
 -- ====================================================================
 
 -- Trigger Function 1: Prevent Duplicate Medicines with Exact Same Parameters
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_prevent_duplicate_medicine()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_prevent_duplicate_medicine()
 RETURNS TRIGGER AS $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM "MediRemind".medicines
+        SELECT 1 FROM mediremind.medicines
         WHERE user_id = NEW.user_id
           AND (dependent_id IS NOT DISTINCT FROM NEW.dependent_id)
           AND LOWER(TRIM(name)) = LOWER(TRIM(NEW.name))
@@ -280,15 +280,15 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_prevent_duplicate_medicine
-BEFORE INSERT OR UPDATE ON "MediRemind".medicines
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_prevent_duplicate_medicine();
+BEFORE INSERT OR UPDATE ON mediremind.medicines
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_prevent_duplicate_medicine();
 
 -- Trigger Function 2: Prevent Duplicate Dependents Under the Same Caregiver
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_prevent_duplicate_dependent()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_prevent_duplicate_dependent()
 RETURNS TRIGGER AS $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM "MediRemind".dependents
+        SELECT 1 FROM mediremind.dependents
         WHERE caregiver_id = NEW.caregiver_id
           AND LOWER(TRIM(name)) = LOWER(TRIM(NEW.name))
           AND id != COALESCE(NEW.id, 0)
@@ -301,15 +301,15 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_prevent_duplicate_dependent
-BEFORE INSERT OR UPDATE ON "MediRemind".dependents
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_prevent_duplicate_dependent();
+BEFORE INSERT OR UPDATE ON mediremind.dependents
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_prevent_duplicate_dependent();
 
 -- Trigger Function 3: Prevent Duplicate Schedule for Same Medicine, Day, & Times
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_prevent_duplicate_schedule()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_prevent_duplicate_schedule()
 RETURNS TRIGGER AS $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM "MediRemind".schedules
+        SELECT 1 FROM mediremind.schedules
         WHERE medicine_id = NEW.medicine_id
           AND user_id = NEW.user_id
           AND (dependent_id IS NOT DISTINCT FROM NEW.dependent_id)
@@ -326,11 +326,11 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_prevent_duplicate_schedule
-BEFORE INSERT OR UPDATE ON "MediRemind".schedules
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_prevent_duplicate_schedule();
+BEFORE INSERT OR UPDATE ON mediremind.schedules
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_prevent_duplicate_schedule();
 
 -- Trigger Function 4: Lock 'skipped' Dose Log Status State Machine
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_guard_dose_log_status()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_guard_dose_log_status()
 RETURNS TRIGGER AS $$
 BEGIN
     IF OLD.status = 'skipped' AND NEW.status = 'taken' THEN
@@ -345,36 +345,36 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_guard_dose_log_status
-BEFORE UPDATE ON "MediRemind".dose_logs
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_guard_dose_log_status();
+BEFORE UPDATE ON mediremind.dose_logs
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_guard_dose_log_status();
 
 -- ====================================================================
 -- 6. SEED DATA (USERS, DEPENDENTS, MEDICINES, SCHEDULES, DOSE LOGS)
 -- ====================================================================
 
 -- Demo Users (Password: password123, bcrypt hash)
-INSERT INTO "MediRemind".users (id, name, email, password_hash, role, phone) VALUES
+INSERT INTO mediremind.users (id, name, email, password_hash, role, phone) VALUES
 (1, 'Maria Elena Santos', 'patient@mediremind.com', '$2b$10$wK1bYnqyWd7b4vHsp1yFf.bX4k92m3P9F/JqY2oE8LgW6Vn4G4G3G', 'patient', '+63 917 123 4567'),
 (2, 'Francis Empil (Caregiver)', 'caregiver@mediremind.com', '$2b$10$wK1bYnqyWd7b4vHsp1yFf.bX4k92m3P9F/JqY2oE8LgW6Vn4G4G3G', 'caregiver', '+63 920 987 6543');
 
 -- Dependents for Caregiver
-INSERT INTO "MediRemind".dependents (id, caregiver_id, name, relationship, custom_relationship, email, age, address, date_of_birth, emergency_contact, notes) VALUES
+INSERT INTO mediremind.dependents (id, caregiver_id, name, relationship, custom_relationship, email, age, address, date_of_birth, emergency_contact, notes) VALUES
 (1, 2, 'Grandmother Rosa (78y/o)', 'Grandmother', NULL, 'rosa.santos@gmail.com', 78, 'Barangay Lahug, Cebu City', '1948-04-12', '+63 917 555 1234', 'Chronic hypertension and type 2 diabetes management.'),
 (2, 2, 'Timmy Santos (9y/o)', 'Child', 'Son', 'timmy.caregiver@gmail.com', 9, 'Barangay Lahug, Cebu City', '2017-08-20', '+63 917 555 5678', 'Childhood asthma and seasonal allergies.');
 
 -- Prescriptions for Patient (Maria Elena)
-INSERT INTO "MediRemind".medicines (id, user_id, dependent_id, name, dosage, form, instructions, stock_count, low_stock_threshold, color, shape, icon) VALUES
+INSERT INTO mediremind.medicines (id, user_id, dependent_id, name, dosage, form, instructions, stock_count, low_stock_threshold, color, shape, icon) VALUES
 (1, 1, NULL, 'Metformin', '500 mg', 'tablet', 'Take with food to reduce stomach upset', 36, 10, '#0284c7', 'oval', 'pill'),
 (2, 1, NULL, 'Lisinopril', '10 mg', 'tablet', 'Take every morning with a full glass of water', 22, 7, '#10b981', 'round', 'pill'),
 (3, 1, NULL, 'Atorvastatin', '20 mg', 'tablet', 'Take once daily in the evening / bedtime', 14, 5, '#8b5cf6', 'oval', 'pill'),
 (4, 1, NULL, 'Vitamin D3', '1000 IU', 'capsule', 'Take once daily with breakfast for bone health', 48, 10, '#f59e0b', 'capsule', 'capsule');
 
 -- Prescription for Dependent (Rosa)
-INSERT INTO "MediRemind".medicines (id, user_id, dependent_id, name, dosage, form, instructions, stock_count, low_stock_threshold, color, shape, icon) VALUES
+INSERT INTO mediremind.medicines (id, user_id, dependent_id, name, dosage, form, instructions, stock_count, low_stock_threshold, color, shape, icon) VALUES
 (5, 2, 1, 'Amlodipine', '5 mg', 'tablet', 'Take in the morning for blood pressure control', 20, 7, '#06b6d4', 'round', 'pill');
 
 -- Prescription Schedules
-INSERT INTO "MediRemind".schedules (id, medicine_id, user_id, dependent_id, frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, is_active) VALUES
+INSERT INTO mediremind.schedules (id, medicine_id, user_id, dependent_id, frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, is_active) VALUES
 (1, 1, 1, NULL, 'daily', '1', '["08:00", "19:00"]', 'with_meal', '2026-09-01', NULL, TRUE),
 (2, 2, 1, NULL, 'daily', '1', '["08:00"]', 'before_meal', '2026-09-01', NULL, TRUE),
 (3, 3, 1, NULL, 'daily', '1', '["21:00"]', 'after_meal', '2026-09-01', NULL, TRUE),
@@ -382,7 +382,7 @@ INSERT INTO "MediRemind".schedules (id, medicine_id, user_id, dependent_id, freq
 (5, 5, 2, 1, 'daily', '1', '["09:00"]', 'with_meal', '2026-09-01', NULL, TRUE);
 
 -- Reset sequence counters for auto-increment PKs
-SELECT setval('"MediRemind".users_id_seq', (SELECT MAX(id) FROM "MediRemind".users));
-SELECT setval('"MediRemind".dependents_id_seq', (SELECT MAX(id) FROM "MediRemind".dependents));
-SELECT setval('"MediRemind".medicines_id_seq', (SELECT MAX(id) FROM "MediRemind".medicines));
-SELECT setval('"MediRemind".schedules_id_seq', (SELECT MAX(id) FROM "MediRemind".schedules));
+SELECT setval('mediremind.users_id_seq', (SELECT MAX(id) FROM mediremind.users));
+SELECT setval('mediremind.dependents_id_seq', (SELECT MAX(id) FROM mediremind.dependents));
+SELECT setval('mediremind.medicines_id_seq', (SELECT MAX(id) FROM mediremind.medicines));
+SELECT setval('mediremind.schedules_id_seq', (SELECT MAX(id) FROM mediremind.schedules));

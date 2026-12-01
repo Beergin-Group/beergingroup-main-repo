@@ -4,10 +4,10 @@
 -- Team: Beergin (Jerold Sodusta, Francis John Empil, Jibson Cabilin, Nove Calasang)
 -- ====================================================================
 
-CREATE SCHEMA IF NOT EXISTS "MediRemind";
-SET search_path TO "MediRemind";
+CREATE SCHEMA IF NOT EXISTS mediremind;
+SET search_path TO mediremind;
 
-CREATE TABLE IF NOT EXISTS "MediRemind".users (
+CREATE TABLE IF NOT EXISTS mediremind.users (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) UNIQUE NOT NULL,
@@ -17,9 +17,9 @@ CREATE TABLE IF NOT EXISTS "MediRemind".users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS "MediRemind".dependents (
+CREATE TABLE IF NOT EXISTS mediremind.dependents (
     id SERIAL PRIMARY KEY,
-    caregiver_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
+    caregiver_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
     relationship VARCHAR(50) DEFAULT 'Family Member',
     custom_relationship VARCHAR(100),
@@ -33,16 +33,16 @@ CREATE TABLE IF NOT EXISTS "MediRemind".dependents (
 );
 
 -- Idempotent schema upgrades for existing installations
-ALTER TABLE "MediRemind".dependents ADD COLUMN IF NOT EXISTS custom_relationship VARCHAR(100);
-ALTER TABLE "MediRemind".dependents ADD COLUMN IF NOT EXISTS email VARCHAR(150);
-ALTER TABLE "MediRemind".dependents ADD COLUMN IF NOT EXISTS age INTEGER;
-ALTER TABLE "MediRemind".dependents ADD COLUMN IF NOT EXISTS address TEXT;
+ALTER TABLE mediremind.dependents ADD COLUMN IF NOT EXISTS custom_relationship VARCHAR(100);
+ALTER TABLE mediremind.dependents ADD COLUMN IF NOT EXISTS email VARCHAR(150);
+ALTER TABLE mediremind.dependents ADD COLUMN IF NOT EXISTS age INTEGER;
+ALTER TABLE mediremind.dependents ADD COLUMN IF NOT EXISTS address TEXT;
 
 
-CREATE TABLE IF NOT EXISTS "MediRemind".medicines (
+CREATE TABLE IF NOT EXISTS mediremind.medicines (
     id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
-    dependent_id INTEGER REFERENCES "MediRemind".dependents(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
+    dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     name VARCHAR(150) NOT NULL,
     dosage VARCHAR(50) NOT NULL,
     form VARCHAR(30) DEFAULT 'tablet' CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'other')),
@@ -55,11 +55,11 @@ CREATE TABLE IF NOT EXISTS "MediRemind".medicines (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS "MediRemind".schedules (
+CREATE TABLE IF NOT EXISTS mediremind.schedules (
     id SERIAL PRIMARY KEY,
-    medicine_id INTEGER NOT NULL REFERENCES "MediRemind".medicines(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
-    dependent_id INTEGER REFERENCES "MediRemind".dependents(id) ON DELETE CASCADE,
+    medicine_id INTEGER NOT NULL REFERENCES mediremind.medicines(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
+    dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     frequency_type VARCHAR(30) NOT NULL DEFAULT 'daily' CHECK (frequency_type IN ('daily', 'every_x_hours', 'specific_days', 'as_needed')),
     frequency_value VARCHAR(100) DEFAULT '1',
     dose_times TEXT DEFAULT '[]',
@@ -70,12 +70,12 @@ CREATE TABLE IF NOT EXISTS "MediRemind".schedules (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS "MediRemind".dose_logs (
+CREATE TABLE IF NOT EXISTS mediremind.dose_logs (
     id SERIAL PRIMARY KEY,
-    schedule_id INTEGER REFERENCES "MediRemind".schedules(id) ON DELETE CASCADE,
-    medicine_id INTEGER NOT NULL REFERENCES "MediRemind".medicines(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES "MediRemind".users(id) ON DELETE CASCADE,
-    dependent_id INTEGER REFERENCES "MediRemind".dependents(id) ON DELETE CASCADE,
+    schedule_id INTEGER REFERENCES mediremind.schedules(id) ON DELETE CASCADE,
+    medicine_id INTEGER NOT NULL REFERENCES mediremind.medicines(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
+    dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     scheduled_time TIMESTAMP WITH TIME ZONE NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('taken', 'skipped', 'snoozed', 'pending', 'upcoming')),
     recorded_at TIMESTAMP WITH TIME ZONE,
@@ -84,16 +84,16 @@ CREATE TABLE IF NOT EXISTS "MediRemind".dose_logs (
 );
 
 -- Indices for performance
-CREATE INDEX IF NOT EXISTS idx_medicines_user_id ON "MediRemind".medicines(user_id);
-CREATE INDEX IF NOT EXISTS idx_medicines_dependent_id ON "MediRemind".medicines(dependent_id);
-CREATE INDEX IF NOT EXISTS idx_schedules_medicine_id ON "MediRemind".schedules(medicine_id);
-CREATE INDEX IF NOT EXISTS idx_schedules_user_id ON "MediRemind".schedules(user_id);
-CREATE INDEX IF NOT EXISTS idx_dose_logs_scheduled_time ON "MediRemind".dose_logs(scheduled_time);
-CREATE INDEX IF NOT EXISTS idx_dose_logs_status ON "MediRemind".dose_logs(status);
-CREATE INDEX IF NOT EXISTS idx_dependents_caregiver_id ON "MediRemind".dependents(caregiver_id);
+CREATE INDEX IF NOT EXISTS idx_medicines_user_id ON mediremind.medicines(user_id);
+CREATE INDEX IF NOT EXISTS idx_medicines_dependent_id ON mediremind.medicines(dependent_id);
+CREATE INDEX IF NOT EXISTS idx_schedules_medicine_id ON mediremind.schedules(medicine_id);
+CREATE INDEX IF NOT EXISTS idx_schedules_user_id ON mediremind.schedules(user_id);
+CREATE INDEX IF NOT EXISTS idx_dose_logs_scheduled_time ON mediremind.dose_logs(scheduled_time);
+CREATE INDEX IF NOT EXISTS idx_dose_logs_status ON mediremind.dose_logs(status);
+CREATE INDEX IF NOT EXISTS idx_dependents_caregiver_id ON mediremind.dependents(caregiver_id);
 
 -- Functions
-CREATE OR REPLACE FUNCTION "MediRemind".fn_calculate_adherence_rate(
+CREATE OR REPLACE FUNCTION mediremind.fn_calculate_adherence_rate(
     p_user_id INTEGER,
     p_start_date DATE DEFAULT NULL,
     p_end_date DATE DEFAULT NULL
@@ -108,7 +108,7 @@ BEGIN
         COUNT(*) FILTER (WHERE status = 'taken'),
         COUNT(*)
     INTO v_taken_count, v_total_count
-    FROM "MediRemind".dose_logs
+    FROM mediremind.dose_logs
     WHERE user_id = p_user_id
       AND (p_start_date IS NULL OR scheduled_time >= p_start_date)
       AND (p_end_date IS NULL OR scheduled_time <= (p_end_date + INTERVAL '1 day' - INTERVAL '1 second'));
@@ -123,7 +123,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE FUNCTION "MediRemind".fn_get_skipped_doses(
+CREATE OR REPLACE FUNCTION mediremind.fn_get_skipped_doses(
     p_user_id INTEGER,
     p_dependent_id INTEGER DEFAULT NULL
 )
@@ -146,8 +146,8 @@ BEGIN
         dl.scheduled_time,
         dl.recorded_at,
         dl.notes
-    FROM "MediRemind".dose_logs dl
-    JOIN "MediRemind".medicines m ON dl.medicine_id = m.id
+    FROM mediremind.dose_logs dl
+    JOIN mediremind.medicines m ON dl.medicine_id = m.id
     WHERE dl.user_id = p_user_id
       AND dl.status = 'skipped'
       AND (
@@ -159,11 +159,11 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Trigger Functions & Triggers
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_prevent_duplicate_medicine()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_prevent_duplicate_medicine()
 RETURNS TRIGGER AS $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM "MediRemind".medicines
+        SELECT 1 FROM mediremind.medicines
         WHERE user_id = NEW.user_id
           AND (dependent_id IS NOT DISTINCT FROM NEW.dependent_id)
           AND LOWER(TRIM(name)) = LOWER(TRIM(NEW.name))
@@ -179,16 +179,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_prevent_duplicate_medicine ON "MediRemind".medicines;
+DROP TRIGGER IF EXISTS trg_prevent_duplicate_medicine ON mediremind.medicines;
 CREATE TRIGGER trg_prevent_duplicate_medicine
-BEFORE INSERT OR UPDATE ON "MediRemind".medicines
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_prevent_duplicate_medicine();
+BEFORE INSERT OR UPDATE ON mediremind.medicines
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_prevent_duplicate_medicine();
 
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_prevent_duplicate_dependent()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_prevent_duplicate_dependent()
 RETURNS TRIGGER AS $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM "MediRemind".dependents
+        SELECT 1 FROM mediremind.dependents
         WHERE caregiver_id = NEW.caregiver_id
           AND LOWER(TRIM(name)) = LOWER(TRIM(NEW.name))
           AND id != COALESCE(NEW.id, 0)
@@ -200,16 +200,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_prevent_duplicate_dependent ON "MediRemind".dependents;
+DROP TRIGGER IF EXISTS trg_prevent_duplicate_dependent ON mediremind.dependents;
 CREATE TRIGGER trg_prevent_duplicate_dependent
-BEFORE INSERT OR UPDATE ON "MediRemind".dependents
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_prevent_duplicate_dependent();
+BEFORE INSERT OR UPDATE ON mediremind.dependents
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_prevent_duplicate_dependent();
 
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_prevent_duplicate_schedule()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_prevent_duplicate_schedule()
 RETURNS TRIGGER AS $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM "MediRemind".schedules
+        SELECT 1 FROM mediremind.schedules
         WHERE medicine_id = NEW.medicine_id
           AND user_id = NEW.user_id
           AND (dependent_id IS NOT DISTINCT FROM NEW.dependent_id)
@@ -225,12 +225,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_prevent_duplicate_schedule ON "MediRemind".schedules;
+DROP TRIGGER IF EXISTS trg_prevent_duplicate_schedule ON mediremind.schedules;
 CREATE TRIGGER trg_prevent_duplicate_schedule
-BEFORE INSERT OR UPDATE ON "MediRemind".schedules
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_prevent_duplicate_schedule();
+BEFORE INSERT OR UPDATE ON mediremind.schedules
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_prevent_duplicate_schedule();
 
-CREATE OR REPLACE FUNCTION "MediRemind".trg_fn_guard_dose_log_status()
+CREATE OR REPLACE FUNCTION mediremind.trg_fn_guard_dose_log_status()
 RETURNS TRIGGER AS $$
 BEGIN
     IF OLD.status = 'skipped' AND NEW.status = 'taken' THEN
@@ -243,7 +243,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_guard_dose_log_status ON "MediRemind".dose_logs;
+DROP TRIGGER IF EXISTS trg_guard_dose_log_status ON mediremind.dose_logs;
 CREATE TRIGGER trg_guard_dose_log_status
-BEFORE UPDATE ON "MediRemind".dose_logs
-FOR EACH ROW EXECUTE FUNCTION "MediRemind".trg_fn_guard_dose_log_status();
+BEFORE UPDATE ON mediremind.dose_logs
+FOR EACH ROW EXECUTE FUNCTION mediremind.trg_fn_guard_dose_log_status();

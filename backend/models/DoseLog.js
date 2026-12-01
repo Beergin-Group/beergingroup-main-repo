@@ -6,7 +6,7 @@ const DoseLog = {
     if (db.getDriver() === 'postgres') {
       try {
         let q = `
-          UPDATE "MediRemind".dose_logs
+          UPDATE mediremind.dose_logs
           SET status = 'skipped',
               notes = CASE 
                 WHEN notes IS NULL OR notes = '' THEN '[Auto-skipped: overdue]'
@@ -50,9 +50,9 @@ const DoseLog = {
       let q = `
         SELECT dl.*, m.name as medicine_name, m.dosage, m.form, m.color, m.shape, m.icon, m.instructions,
                s.meal_timing, s.dose_times
-        FROM "MediRemind".dose_logs dl
-        JOIN "MediRemind".medicines m ON dl.medicine_id = m.id
-        LEFT JOIN "MediRemind".schedules s ON dl.schedule_id = s.id
+        FROM mediremind.dose_logs dl
+        JOIN mediremind.medicines m ON dl.medicine_id = m.id
+        LEFT JOIN mediremind.schedules s ON dl.schedule_id = s.id
         WHERE dl.user_id = $1 AND dl.scheduled_time >= $2 AND dl.scheduled_time <= $3
       `;
       const params = [userId, startOfDay, endOfDay];
@@ -108,7 +108,7 @@ const DoseLog = {
 
     if (db.getDriver() === 'postgres') {
       const existing = await db.getPgPool().query(
-        `SELECT id, status, notes FROM "MediRemind".dose_logs
+        `SELECT id, status, notes FROM mediremind.dose_logs
          WHERE (schedule_id IS NOT DISTINCT FROM $1) AND medicine_id = $2 AND scheduled_time = $3`,
         [data.schedule_id || null, data.medicine_id, data.scheduled_time]
       );
@@ -126,7 +126,7 @@ const DoseLog = {
         }
 
         const updateRes = await db.getPgPool().query(
-          `UPDATE "MediRemind".dose_logs
+          `UPDATE mediremind.dose_logs
            SET status = $1, recorded_at = $2, notes = $3
            WHERE id = $4 RETURNING *`,
           [data.status, data.recorded_at || new Date().toISOString(), data.notes || '', current.id]
@@ -135,7 +135,7 @@ const DoseLog = {
       }
 
       const res = await db.getPgPool().query(
-        `INSERT INTO "MediRemind".dose_logs (schedule_id, medicine_id, user_id, dependent_id, scheduled_time, status, recorded_at, notes)
+        `INSERT INTO mediremind.dose_logs (schedule_id, medicine_id, user_id, dependent_id, scheduled_time, status, recorded_at, notes)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
         [
           data.schedule_id || null,
@@ -200,8 +200,8 @@ const DoseLog = {
     if (db.getDriver() === 'postgres') {
       let q = `
         SELECT dl.*, m.name as medicine_name, m.dosage, m.form, m.color, m.icon
-        FROM "MediRemind".dose_logs dl
-        JOIN "MediRemind".medicines m ON dl.medicine_id = m.id
+        FROM mediremind.dose_logs dl
+        JOIN mediremind.medicines m ON dl.medicine_id = m.id
         WHERE dl.user_id = $1
       `;
       const params = [userId];
