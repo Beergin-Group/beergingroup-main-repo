@@ -1,5 +1,6 @@
 const Schedule = require('../models/Schedule');
 const Medicine = require('../models/Medicine');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 exports.getAll = async (req, res) => {
   try {
@@ -50,7 +51,7 @@ exports.create = async (req, res) => {
       cleanDoseTimes = Array.isArray(cleanDoseTimes) ? cleanDoseTimes : [];
     }
 
-    const startDateVal = start_date || new Date().toISOString().split('T')[0];
+    const startDateVal = start_date || getLocalDateString();
     const depId = dependent_id ? parseInt(dependent_id, 10) : (medicine.dependent_id || null);
 
     // Guard against duplicate schedule

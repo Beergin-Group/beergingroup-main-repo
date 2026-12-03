@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { useToast, playAlarmSound } from '../context/ToastContext'
+import { useToast, startAlarmSound, stopAlarmSound } from '../context/ToastContext'
 import api from '../services/api'
 import PageHeader from '../components/PageHeader'
 import StatCard from '../components/StatCard'
@@ -37,6 +37,13 @@ export function formatScheduleTime(isoOrTimeStr) {
   return `${formattedH}:${formattedM} ${ampm} (${pad24H}:${formattedM})`
 }
 
+export function getLocalDateStr(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export function isDoseDue(scheduledTimeIso) {
   if (!scheduledTimeIso) return true
   const targetDate = parseDoseTargetTime(scheduledTimeIso)
@@ -55,11 +62,12 @@ export default function Dashboard() {
   const [selectedDose, setSelectedDose] = useState(null)
   const [logNotes, setLogNotes] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
+  const triggeredAlarmKeyRef = useRef(null)
 
   const loadDashboard = useCallback(async () => {
     try {
       setLoading(true)
-      const params = {}
+      const params = { date: getLocalDateStr() }
       if (activeDependentId) params.dependent_id = activeDependentId
       const res = await api.get('/dose-logs/today', { params })
       if (res.data?.success) {
@@ -78,6 +86,7 @@ export default function Dashboard() {
   }, [loadDashboard])
 
   const handleRecordDose = async (dose, status) => {
+    stopAlarmSound()
     try {
       setActionLoading(true)
       await api.post('/dose-logs/record', {
@@ -110,13 +119,26 @@ export default function Dashboard() {
     }
   }
 
-  const handleAlarmTrigger = () => {
-    if (data?.next_dose && data.next_dose.status === 'pending') {
-      playAlarmSound()
-      setAlarmModalOpen(true)
-      toast.warning(`Medication Alarm: It's time to take ${data.next_dose.medicine_name}!`)
+  useEffect(() => {
+    if (alarmModalOpen) {
+      startAlarmSound()
+    } else {
+      stopAlarmSound()
     }
-  }
+    return () => stopAlarmSound()
+  }, [alarmModalOpen])
+
+  const handleAlarmTrigger = useCallback(() => {
+    const dose = data?.next_dose
+    if (!dose || (dose.status !== 'pending' && dose.status !== 'upcoming')) return
+
+    const alarmKey = `${dose.schedule_id}-${dose.scheduled_time}`
+    if (triggeredAlarmKeyRef.current === alarmKey) return
+    triggeredAlarmKeyRef.current = alarmKey
+
+    setAlarmModalOpen(true)
+    toast.warning(`Medication Alarm: It's time to take ${dose.medicine_name}!`)
+  }, [data, toast])
 
   const openLogModal = (dose) => {
     setSelectedDose(dose)

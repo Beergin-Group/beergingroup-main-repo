@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { formatScheduleTime } from './Dashboard'
+import { formatScheduleTime, getLocalDateStr } from './Dashboard'
 import api from '../services/api'
 import PageHeader from '../components/PageHeader'
 import Spinner from '../components/Spinner'
@@ -24,7 +24,7 @@ export default function Schedules() {
     frequency_value: '1',
     dose_times: ['08:00'],
     meal_timing: 'after_meal',
-    start_date: new Date().toISOString().split('T')[0],
+    start_date: getLocalDateStr(),
     end_date: ''
   })
 
@@ -58,7 +58,7 @@ export default function Schedules() {
       frequency_value: '1',
       dose_times: ['08:00'],
       meal_timing: 'after_meal',
-      start_date: new Date().toISOString().split('T')[0],
+      start_date: getLocalDateStr(),
       end_date: ''
     })
     setModalOpen(true)
@@ -78,7 +78,7 @@ export default function Schedules() {
       frequency_value: sched.frequency_value || '1',
       dose_times: times.length > 0 ? times : ['08:00'],
       meal_timing: sched.meal_timing || 'after_meal',
-      start_date: sched.start_date || new Date().toISOString().split('T')[0],
+      start_date: sched.start_date || getLocalDateStr(),
       end_date: sched.end_date || ''
     })
     setEditModalOpen(true)

@@ -1,6 +1,7 @@
 const DoseLog = require('../models/DoseLog');
 const Schedule = require('../models/Schedule');
 const Medicine = require('../models/Medicine');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 function isScheduleActiveOnDate(schedule, targetDateStr) {
   if (!schedule.is_active) return false;
@@ -30,7 +31,7 @@ function isScheduleActiveOnDate(schedule, targetDateStr) {
 exports.getToday = async (req, res) => {
   try {
     const dependentId = req.query.dependent_id ? parseInt(req.query.dependent_id, 10) : null;
-    const targetDateStr = req.query.date || new Date().toISOString().split('T')[0];
+    const targetDateStr = req.query.date || getLocalDateString();
 
     const schedules = await Schedule.findByUser(req.user.id, dependentId);
     const existingLogs = await DoseLog.findToday(req.user.id, targetDateStr, dependentId);

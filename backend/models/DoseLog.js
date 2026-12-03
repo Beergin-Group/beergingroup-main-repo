@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { parseWallClockMs } = require('../utils/dateUtils');
 
 const DoseLog = {
   async autoSkipOverdue(userId = null) {
@@ -27,9 +28,10 @@ const DoseLog = {
     }
 
     const store = db.getStore();
+    const fourHoursAgoMs = Date.now() - 4 * 60 * 60 * 1000;
     let modified = false;
     for (const log of store.dose_logs) {
-      if (log.status === 'pending' && new Date(log.scheduled_time) < new Date(fourHoursAgoIso)) {
+      if (log.status === 'pending' && parseWallClockMs(log.scheduled_time) < fourHoursAgoMs) {
         if (!userId || Number(log.user_id) === Number(userId)) {
           log.status = 'skipped';
           log.notes = log.notes ? `${log.notes} [Auto-skipped: overdue]` : '[Auto-skipped: overdue]';
@@ -96,10 +98,10 @@ const DoseLog = {
   async recordDose(data) {
     // Time-window guard: if status is 'taken', cannot be marked excessively early (>30 mins before scheduled time)
     if (data.status === 'taken') {
-      const scheduledTime = new Date(data.scheduled_time).getTime();
+      const scheduledTime = parseWallClockMs(data.scheduled_time);
       const now = Date.now();
       const earlyThresholdMs = 30 * 60 * 1000; // 30-minute early window
-      if (scheduledTime - now > earlyThresholdMs) {
+      if (!Number.isNaN(scheduledTime) && scheduledTime - now > earlyThresholdMs) {
         const err = new Error('EARLY_DOSE_GUARD: Cannot mark dose as taken before scheduled window.');
         err.code = 'EARLY_DOSE_GUARD';
         throw err;

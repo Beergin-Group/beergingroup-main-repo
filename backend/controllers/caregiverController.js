@@ -2,6 +2,7 @@ const Caregiver = require('../models/Caregiver');
 const Medicine = require('../models/Medicine');
 const Schedule = require('../models/Schedule');
 const DoseLog = require('../models/DoseLog');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 exports.getDependents = async (req, res) => {
   try {
@@ -134,7 +135,7 @@ exports.getDependentSummary = async (req, res) => {
 
     const medicines = await Medicine.findByUser(req.user.id, dependentId);
     const schedules = await Schedule.findByUser(req.user.id, dependentId);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
     const todayLogs = await DoseLog.findToday(req.user.id, todayStr, dependentId);
 
     return res.json({

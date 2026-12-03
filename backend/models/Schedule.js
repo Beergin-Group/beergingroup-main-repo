@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 function normalizeTimes(doseTimes) {
   if (!Array.isArray(doseTimes)) {
@@ -146,7 +147,7 @@ const Schedule = {
           data.frequency_value || '1',
           timesJson,
           data.meal_timing || 'no_food_relation',
-          data.start_date || new Date().toISOString().split('T')[0],
+          data.start_date || getLocalDateString(),
           data.end_date || null,
           data.is_active !== undefined ? data.is_active : true
         ]
@@ -166,7 +167,7 @@ const Schedule = {
       frequency_value: data.frequency_value || '1',
       dose_times: normalizedTimes,
       meal_timing: data.meal_timing || 'no_food_relation',
-      start_date: data.start_date || new Date().toISOString().split('T')[0],
+      start_date: data.start_date || getLocalDateString(),
       end_date: data.end_date || null,
       is_active: data.is_active !== undefined ? Boolean(data.is_active) : true,
       created_at: new Date().toISOString()
