@@ -19,11 +19,15 @@ CREATE TABLE IF NOT EXISTS mediremind.users (
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) DEFAULT 'patient' CHECK (role IN ('patient', 'caregiver', 'admin')),
     phone VARCHAR(25),
+    avatar_url TEXT,
+    notification_prefs JSONB DEFAULT '{"alarm_sound":true,"browser_notifications":true,"low_stock_alerts":true,"reminder_lead_minutes":0}'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     deleted_at TIMESTAMP WITH TIME ZONE
 );
 
+ALTER TABLE mediremind.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE mediremind.users ADD COLUMN IF NOT EXISTS notification_prefs JSONB DEFAULT '{"alarm_sound":true,"browser_notifications":true,"low_stock_alerts":true,"reminder_lead_minutes":0}'::jsonb;
 ALTER TABLE mediremind.users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE mediremind.users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
 

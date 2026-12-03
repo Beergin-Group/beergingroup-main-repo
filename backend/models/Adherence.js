@@ -1,5 +1,6 @@
 const Medicine = require('./Medicine');
 const DoseLog = require('./DoseLog');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 const Adherence = {
   async getSummary(userId, dependentId = null) {
@@ -27,7 +28,7 @@ const Adherence = {
 
     const sortedDays = Object.keys(daysMap).sort().reverse();
     let currentStreak = 0;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
 
     for (const day of sortedDays) {
       if (day === todayStr) {
@@ -80,7 +81,7 @@ const Adherence = {
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
-      days.push(d.toISOString().split('T')[0]);
+      days.push(getLocalDateString(d));
     }
 
     const startDate = `${days[0]}T00:00:00.000Z`;

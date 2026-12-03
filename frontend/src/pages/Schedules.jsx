@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { formatScheduleTime, getLocalDateStr } from './Dashboard'
 import api from '../services/api'
 import PageHeader from '../components/PageHeader'
+import StatusBadge from '../components/StatusBadge'
 import Spinner from '../components/Spinner'
 import Modal from '../components/Modal'
 
@@ -12,6 +13,12 @@ export default function Schedules() {
   const { toast } = useToast()
   const [schedules, setSchedules] = useState([])
   const [medicines, setMedicines] = useState([])
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateStr())
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), 1)
+  })
+  const [dayDoses, setDayDoses] = useState([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
@@ -28,28 +35,30 @@ export default function Schedules() {
     end_date: ''
   })
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true)
       const params = {}
       if (activeDependentId) params.dependent_id = activeDependentId
-      const [schedRes, medRes] = await Promise.all([
+      const [schedRes, medRes, dayRes] = await Promise.all([
         api.get('/schedules', { params }),
-        api.get('/medicines', { params })
+        api.get('/medicines', { params }),
+        api.get('/dose-logs/today', { params: { ...params, date: selectedDate } })
       ])
-      if (schedRes.data?.success) setSchedules(schedRes.data.data)
-      if (medRes.data?.success) setMedicines(medRes.data.data)
+      if (schedRes.data?.success) setSchedules(schedRes.data.data || [])
+      if (medRes.data?.success) setMedicines(medRes.data.data || [])
+      if (dayRes.data?.success) setDayDoses(dayRes.data.data || [])
     } catch (err) {
       console.error('Failed to load schedules:', err)
       toast.error('Failed to retrieve medication routines.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [activeDependentId, selectedDate, toast])
 
   useEffect(() => {
     loadData()
-  }, [activeDependentId])
+  }, [loadData])
 
   const openAddModal = () => {
     setFormData({
@@ -58,7 +67,7 @@ export default function Schedules() {
       frequency_value: '1',
       dose_times: ['08:00'],
       meal_timing: 'after_meal',
-      start_date: getLocalDateStr(),
+      start_date: selectedDate || getLocalDateStr(),
       end_date: ''
     })
     setModalOpen(true)
@@ -92,7 +101,6 @@ export default function Schedules() {
   }
 
   const handleRemoveTime = (index) => {
-    // Allow removing down to 0 times for PRN / as-needed medications
     setFormData({
       ...formData,
       dose_times: formData.dose_times.filter((_, i) => i !== index)
@@ -158,7 +166,7 @@ export default function Schedules() {
     }
   }
 
-  // Group schedules by medicine (Single-card grouping)
+  // Group schedules by medicine
   const groupedSchedules = Object.values(
     schedules.reduce((acc, sched) => {
       const key = sched.medicine_id || sched.medicine_name || sched.id
@@ -168,7 +176,7 @@ export default function Schedules() {
           medicine_name: sched.medicine_name,
           dosage: sched.dosage,
           form: sched.form,
-          color: sched.color || '#0d9488',
+          color: sched.color || '#2563EB',
           items: []
         }
       }
@@ -177,13 +185,37 @@ export default function Schedules() {
     }, {})
   )
 
+  // Calendar grid helper
+  const year = calendarMonth.getFullYear()
+  const month = calendarMonth.getMonth()
+  const firstDayOfWeek = new Date(year, month, 1).getDay()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const todayStr = getLocalDateStr()
+  const monthLabel = calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+  const calendarCells = []
+  for (let i = 0; i < firstDayOfWeek; i++) calendarCells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    calendarCells.push({ day: d, dateStr })
+  }
+
+  const isDateScheduled = (dateStr) => {
+    return schedules.some((s) => {
+      if (!s.is_active) return false
+      if (s.start_date && dateStr < s.start_date) return false
+      if (s.end_date && dateStr > s.end_date) return false
+      return true
+    })
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Medication Routine Schedules"
-        subtitle="Configure reminder times, daily frequency, and meal relations for each prescription."
+        title="Schedules"
+        subtitle="View and manage your medication schedule, daily slots, and meal relations."
         actions={
-          <button onClick={openAddModal} className="btn-primary">
+          <button type="button" onClick={openAddModal} className="btn-primary">
             + Add Schedule
           </button>
         }
@@ -191,119 +223,245 @@ export default function Schedules() {
 
       {loading ? (
         <Spinner label="Loading routines..." />
-      ) : groupedSchedules.length === 0 ? (
-        <div className="card p-12 text-center text-slate-400">
-          <span className="text-3xl block mb-2">📅</span>
-          <p className="text-base font-semibold text-slate-600">No schedules created yet</p>
-          <p className="text-xs mt-1">Define your daily medication schedule to receive reminders.</p>
-        </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {groupedSchedules.map(group => (
-            <div
-              key={group.medicine_id || group.medicine_name}
-              className="card p-6 border border-slate-200/80 hover:shadow-md transition-all flex flex-col justify-between"
-            >
-              <div>
-                {/* Consolidated Card Header */}
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center text-white text-lg font-bold shadow-sm"
-                      style={{ backgroundColor: group.color }}
+        <>
+          {/* Top Split Section: Monthly Calendar (Left) + Selected Date Doses (Right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Monthly Calendar Card */}
+            <div className="lg:col-span-5 card p-6">
+              <div className="flex items-center justify-between mb-5">
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
+                  className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold"
+                  aria-label="Previous month"
+                >
+                  ‹
+                </button>
+                <h2 className="text-sm font-extrabold text-slate-900">{monthLabel}</h2>
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
+                  className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold"
+                  aria-label="Next month"
+                >
+                  ›
+                </button>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 mb-2">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                  <div key={day} className="py-1">{day}</div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {calendarCells.map((cell, idx) => {
+                  if (!cell) return <div key={`empty-${idx}`} className="h-9" />
+                  const isSelected = cell.dateStr === selectedDate
+                  const isToday = cell.dateStr === todayStr
+                  const hasSched = isDateScheduled(cell.dateStr)
+
+                  return (
+                    <button
+                      key={cell.dateStr}
+                      type="button"
+                      onClick={() => setSelectedDate(cell.dateStr)}
+                      className={`h-9 rounded-full flex flex-col items-center justify-center text-xs font-bold transition-all relative ${
+                        isSelected
+                          ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
+                          : isToday
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
                     >
-                      💊
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-slate-900 text-lg">{group.medicine_name}</h3>
-                      <p className="text-xs text-slate-500 font-medium">{group.dosage} • {group.form || 'Tablet'}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700">
-                    {group.items.length} {group.items.length === 1 ? 'Routine' : 'Routines'}
-                  </span>
-                </div>
-
-                {/* Sub-routines under this single medicine card */}
-                <div className="mt-4 space-y-4">
-                  {group.items.map((sched, idx) => {
-                    const times = Array.isArray(sched.dose_times)
-                      ? sched.dose_times
-                      : typeof sched.dose_times === 'string'
-                      ? JSON.parse(sched.dose_times || '[]')
-                      : []
-
-                    return (
-                      <div
-                        key={sched.id}
-                        className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-3"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                            Routine #{idx + 1} ({sched.frequency_type})
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() => openEditModal(sched)}
-                              className="px-2.5 py-1 text-xs font-semibold text-teal-700 bg-white border border-teal-200 rounded-lg hover:bg-teal-50 transition-colors"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => setDeleteSchedule(sched)}
-                              className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-white border border-rose-200 rounded-lg hover:bg-rose-50 transition-colors"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Timing Chips */}
-                        <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                            Dose Reminder Slots
-                          </label>
-                          {times.length === 0 ? (
-                            <span className="text-xs italic text-slate-400 font-medium">
-                              PRN / As-needed (No fixed time slots)
-                            </span>
-                          ) : (
-                            <div className="flex flex-wrap gap-2">
-                              {times.map((t, i) => (
-                                <span
-                                  key={i}
-                                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-xs font-bold text-slate-800 shadow-2xs"
-                                >
-                                  ⏰ {formatScheduleTime(t)}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Metadata */}
-                        <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 pt-2 border-t border-slate-200/60">
-                          <div>
-                            <span className="text-slate-400 block text-[10px] uppercase font-bold">Meal Relation</span>
-                            <span className="font-semibold text-slate-700 capitalize">
-                              {sched.meal_timing ? sched.meal_timing.replace('_', ' ') : 'None'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] uppercase font-bold">Effective Date</span>
-                            <span className="font-mono text-slate-700">
-                              {sched.start_date} {sched.end_date ? `to ${sched.end_date}` : '(Ongoing)'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                      <span>{cell.day}</span>
+                      {hasSched && (
+                        <span
+                          className={`w-1 h-1 rounded-full absolute bottom-1 ${
+                            isSelected ? 'bg-white' : 'bg-blue-500'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  )
+                })}
               </div>
             </div>
-          ))}
-        </div>
+
+            {/* Upcoming / Selected Date Doses Card */}
+            <div className="lg:col-span-7 card p-6 flex flex-col">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    {selectedDate === todayStr ? 'Upcoming Schedules (Today)' : `Schedule for ${selectedDate}`}
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">{dayDoses.length} dose slots for selected date</p>
+                </div>
+                {selectedDate !== todayStr && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayStr)}
+                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                  >
+                    Jump to Today
+                  </button>
+                )}
+              </div>
+
+              {dayDoses.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-8 text-center text-slate-400">
+                  <span className="text-3xl mb-2">📅</span>
+                  <p className="text-sm font-semibold text-slate-600">No doses scheduled on {selectedDate}</p>
+                  <p className="text-xs mt-1">Select another date or click + Add Schedule to create a routine.</p>
+                </div>
+              ) : (
+                <div className="space-y-3 overflow-y-auto max-h-72 pr-1">
+                  {dayDoses.map((d, i) => (
+                    <div
+                      key={i}
+                      className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-base shadow-sm flex-shrink-0"
+                          style={{ backgroundColor: d.color || '#2563EB' }}
+                        >
+                          💊
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-bold text-slate-900 text-sm truncate">{d.medicine_name}</h3>
+                          <p className="text-xs text-slate-500 capitalize">
+                            {formatScheduleTime(d.scheduled_time)} • {d.dosage} ({d.form || 'Tablet'})
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge status={d.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Configured Medication Routines (Full CRUD Cards) */}
+          <div className="space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Configured Medication Routines</h2>
+
+            {groupedSchedules.length === 0 ? (
+              <div className="card p-10 text-center text-slate-400">
+                <span className="text-3xl block mb-2">⏰</span>
+                <p className="text-base font-semibold text-slate-600">No schedules created yet</p>
+                <p className="text-xs mt-1">Define your daily medication schedule to receive reminders.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {groupedSchedules.map(group => (
+                  <div
+                    key={group.medicine_id || group.medicine_name}
+                    className="card p-6 border border-slate-200/80 hover:shadow-md transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="w-11 h-11 rounded-xl flex items-center justify-center text-white text-lg font-bold shadow-sm"
+                            style={{ backgroundColor: group.color }}
+                          >
+                            💊
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-slate-900 text-lg">{group.medicine_name}</h3>
+                            <p className="text-xs text-slate-500 font-medium capitalize">{group.dosage} • {group.form || 'Tablet'}</p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">
+                          {group.items.length} {group.items.length === 1 ? 'Routine' : 'Routines'}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 space-y-4">
+                        {group.items.map((sched, idx) => {
+                          const times = Array.isArray(sched.dose_times)
+                            ? sched.dose_times
+                            : typeof sched.dose_times === 'string'
+                            ? JSON.parse(sched.dose_times || '[]')
+                            : []
+
+                          return (
+                            <div
+                              key={sched.id}
+                              className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-3"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                  Routine #{idx + 1} ({sched.frequency_type})
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(sched)}
+                                    className="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-white border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteSchedule(sched)}
+                                    className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-white border border-rose-200 rounded-lg hover:bg-rose-50 transition-colors"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                                  Dose Reminder Slots
+                                </label>
+                                {times.length === 0 ? (
+                                  <span className="text-xs italic text-slate-400 font-medium">
+                                    PRN / As-needed (No fixed time slots)
+                                  </span>
+                                ) : (
+                                  <div className="flex flex-wrap gap-2">
+                                    {times.map((t, i) => (
+                                      <span
+                                        key={i}
+                                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-xs font-bold text-slate-800"
+                                      >
+                                        ⏰ {formatScheduleTime(t)}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 pt-2 border-t border-slate-200/60">
+                                <div>
+                                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Meal Relation</span>
+                                  <span className="font-semibold text-slate-700 capitalize">
+                                    {sched.meal_timing ? sched.meal_timing.replace('_', ' ') : 'None'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Effective Date</span>
+                                  <span className="font-mono text-slate-700">
+                                    {sched.start_date} {sched.end_date ? `to ${sched.end_date}` : '(Ongoing)'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {/* Add Schedule Modal */}
@@ -313,10 +471,10 @@ export default function Schedules() {
           onClose={() => setModalOpen(false)}
           footer={
             <>
-              <button onClick={() => setModalOpen(false)} className="btn-secondary">
+              <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleSubmit} className="btn-primary">
+              <button type="button" onClick={handleSubmit} className="btn-primary">
                 Save Routine
               </button>
             </>
@@ -369,7 +527,6 @@ export default function Schedules() {
               </div>
             </div>
 
-            {/* Reminder Times */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-bold text-slate-700 block">
@@ -378,7 +535,7 @@ export default function Schedules() {
                 <button
                   type="button"
                   onClick={handleAddTime}
-                  className="text-xs font-bold text-teal-600 hover:text-teal-700"
+                  className="text-xs font-bold text-blue-600 hover:text-blue-700"
                 >
                   + Add Time Slot
                 </button>
@@ -436,17 +593,17 @@ export default function Schedules() {
         </Modal>
       )}
 
-      {/* In-Card Schedule Edit Modal */}
+      {/* Edit Schedule Modal */}
       {editModalOpen && editingSchedule && (
         <Modal
           title={`Edit Routine: ${editingSchedule.medicine_name}`}
           onClose={() => setEditModalOpen(false)}
           footer={
             <>
-              <button onClick={() => setEditModalOpen(false)} className="btn-secondary">
+              <button type="button" onClick={() => setEditModalOpen(false)} className="btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleUpdate} className="btn-primary">
+              <button type="button" onClick={handleUpdate} className="btn-primary">
                 Save Changes
               </button>
             </>
@@ -483,14 +640,13 @@ export default function Schedules() {
               </div>
             </div>
 
-            {/* Edit Reminder Times */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-bold text-slate-700 block">Dose Reminder Times</label>
                 <button
                   type="button"
                   onClick={handleAddTime}
-                  className="text-xs font-bold text-teal-600 hover:text-teal-700"
+                  className="text-xs font-bold text-blue-600 hover:text-blue-700"
                 >
                   + Add Time Slot
                 </button>
@@ -555,10 +711,10 @@ export default function Schedules() {
           onClose={() => setDeleteSchedule(null)}
           footer={
             <>
-              <button onClick={() => setDeleteSchedule(null)} className="btn-secondary">
+              <button type="button" onClick={() => setDeleteSchedule(null)} className="btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleDelete} className="btn-danger">
+              <button type="button" onClick={handleDelete} className="btn-danger">
                 Delete Schedule
               </button>
             </>

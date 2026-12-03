@@ -7,9 +7,20 @@ const api = axios.create({
   }
 })
 
+export function getStoredToken() {
+  return localStorage.getItem('mediremind_token') || sessionStorage.getItem('mediremind_token')
+}
+
+export function clearAuthStorage() {
+  localStorage.removeItem('mediremind_token')
+  localStorage.removeItem('mediremind_user')
+  sessionStorage.removeItem('mediremind_token')
+  sessionStorage.removeItem('mediremind_user')
+}
+
 api.interceptors.request.use(
   config => {
-    const token = localStorage.getItem('mediremind_token')
+    const token = getStoredToken()
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`
     }
@@ -22,10 +33,13 @@ api.interceptors.response.use(
   res => res,
   err => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('mediremind_token')
-      localStorage.removeItem('mediremind_user')
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+      const requestUrl = err.config?.url || ''
+      const isPasswordCheck = requestUrl.includes('/auth/password') || requestUrl.includes('/auth/login')
+      if (!isPasswordCheck) {
+        clearAuthStorage()
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login'
+        }
       }
     }
     return Promise.reject(err)

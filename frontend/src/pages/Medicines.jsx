@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import api from '../services/api'
@@ -10,9 +11,11 @@ import Modal from '../components/Modal'
 export default function Medicines() {
   const { activeDependentId } = useAuth()
   const { toast } = useToast()
+  const [searchParams] = useSearchParams()
   const [medicines, setMedicines] = useState([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
+  const [formFilter, setFormFilter] = useState('all')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingMed, setEditingMed] = useState(null)
   const [deleteMed, setDeleteMed] = useState(null)
@@ -26,12 +29,17 @@ export default function Medicines() {
     is_prn: false,
     stock_count: 30,
     low_stock_threshold: 5,
-    color: '#0d9488',
+    color: '#2563eb',
     shape: 'round',
     icon: 'pill'
   })
 
-  const loadMedicines = async () => {
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q !== null) setSearch(q)
+  }, [searchParams])
+
+  const loadMedicines = useCallback(async () => {
     try {
       setLoading(true)
       const params = {}
@@ -46,11 +54,11 @@ export default function Medicines() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [activeDependentId, toast])
 
   useEffect(() => {
     loadMedicines()
-  }, [activeDependentId])
+  }, [loadMedicines])
 
   const openAddModal = () => {
     setEditingMed(null)
@@ -62,7 +70,7 @@ export default function Medicines() {
       is_prn: false,
       stock_count: 30,
       low_stock_threshold: 5,
-      color: '#0d9488',
+      color: '#2563eb',
       shape: 'round',
       icon: 'pill'
     })
@@ -79,7 +87,7 @@ export default function Medicines() {
       is_prn: med.instructions?.toLowerCase().includes('as-needed') || false,
       stock_count: med.stock_count || 0,
       low_stock_threshold: med.low_stock_threshold || 5,
-      color: med.color || '#0d9488',
+      color: med.color || '#2563eb',
       shape: med.shape || 'round',
       icon: med.icon || 'pill'
     })
@@ -89,7 +97,6 @@ export default function Medicines() {
   const handleSubmit = async (e) => {
     e.preventDefault()
 
-    // Deduplication check: Same name, dosage, form, and color
     if (!editingMed) {
       const isDuplicate = medicines.some(
         m =>
@@ -157,33 +164,65 @@ export default function Medicines() {
     }
   }
 
-  const filtered = medicines.filter(m =>
-    m.name.toLowerCase().includes(search.toLowerCase()) ||
-    m.dosage.toLowerCase().includes(search.toLowerCase()) ||
-    m.form.toLowerCase().includes(search.toLowerCase())
-  )
+  const filtered = medicines.filter(m => {
+    const matchesSearch =
+      m.name.toLowerCase().includes(search.toLowerCase()) ||
+      m.dosage.toLowerCase().includes(search.toLowerCase()) ||
+      (m.form || '').toLowerCase().includes(search.toLowerCase())
+    const matchesForm = formFilter === 'all' || (m.form || 'tablet').toLowerCase() === formFilter
+    return matchesSearch && matchesForm
+  })
+
+  const featuredMeds = filtered.slice(0, 3)
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Medicine & Prescription Catalog"
-        subtitle="Manage your medication inventory, stock counts, and dosage specifications."
+        title="Medicines"
+        subtitle="Manage your medicine list, stock counts, and dosage specifications."
         actions={
-          <button onClick={openAddModal} className="btn-primary">
-            + Add Medicine
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={formFilter}
+              onChange={e => setFormFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="all">All Types</option>
+              <option value="tablet">Tablet</option>
+              <option value="capsule">Capsule</option>
+              <option value="syrup">Syrup / Liquid</option>
+              <option value="powder">Powder</option>
+              <option value="injection">Injection</option>
+              <option value="inhaler">Inhaler</option>
+              <option value="drops">Drops</option>
+              <option value="patch">Patch</option>
+            </select>
+            <button type="button" onClick={openAddModal} className="btn-primary">
+              + Add Medicine
+            </button>
+          </div>
         }
       />
 
       {/* Search Bar */}
-      <div className="card p-4">
-        <input
-          type="text"
-          placeholder="Search by medicine name, dosage, or form..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="input-field"
-        />
+      <div className="card p-3.5">
+        <div className="relative">
+          <svg
+            className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            placeholder="Search by medicine name, dosage, or form..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="input-field pl-10"
+          />
+        </div>
       </div>
 
       {loading ? (
@@ -195,81 +234,138 @@ export default function Medicines() {
           <p className="text-xs mt-1">Add your prescriptions to start tracking your medication.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map(med => {
-            const isLowStock = med.stock_count <= med.low_stock_threshold
-            const isPrn = med.instructions?.toLowerCase().includes('as-needed') || med.instructions?.toLowerCase().includes('prn')
+        <>
+          {/* Featured Highlight Cards (Top 3) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {featuredMeds.map(med => {
+              const isLowStock = med.stock_count <= med.low_stock_threshold
+              const isPrn = med.instructions?.toLowerCase().includes('as-needed') || med.instructions?.toLowerCase().includes('prn')
 
-            return (
-              <div key={med.id} className="card p-5 border border-slate-200/80 hover:shadow-md transition-all flex flex-col justify-between">
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className="w-4 h-4 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: med.color || '#0d9488' }}
-                      />
-                      <h3 className="font-extrabold text-slate-900 text-base">{med.name}</h3>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+              return (
+                <div
+                  key={`card-${med.id}`}
+                  className="card p-5 border border-slate-200/70 hover:shadow-md transition-all flex items-center gap-4"
+                >
+                  <div
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center text-white text-2xl shadow-sm flex-shrink-0"
+                    style={{ backgroundColor: med.color || '#2563EB' }}
+                  >
+                    💊
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-extrabold text-slate-900 text-base truncate">{med.name}</h3>
                       {isPrn && (
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-100 text-purple-700">
+                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
                           PRN
                         </span>
                       )}
-                      <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                        {med.dosage}
-                      </span>
                     </div>
-                  </div>
-
-                  <p className="text-xs text-slate-500 capitalize mt-2 font-medium">
-                    Form: <strong className="text-slate-700">{med.form || 'Tablet'}</strong>
-                  </p>
-                  {med.instructions && (
-                    <p className="text-xs text-slate-500 mt-1 italic">
-                      "{med.instructions}"
+                    <p className="text-xs text-slate-500 capitalize font-medium mt-0.5">
+                      {med.dosage} • {med.form || 'Tablet'}
                     </p>
-                  )}
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Inventory</span>
-                      <span className="text-base font-extrabold text-slate-800 font-mono">
-                        {med.stock_count} units
-                      </span>
+                    <div className="mt-2">
+                      <StatusBadge
+                        status={isLowStock ? 'low_stock' : 'active'}
+                        label={isLowStock ? `Low Stock (${med.stock_count})` : 'Active'}
+                      />
                     </div>
-                    <StatusBadge
-                      status={isLowStock ? 'low_stock' : 'in_stock'}
-                      label={isLowStock ? `Low Stock (${med.stock_count})` : 'In Stock'}
-                    />
                   </div>
                 </div>
+              )
+            })}
+          </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end gap-1.5">
-                  <button
-                    onClick={() => { setRefillMed(med); setRefillAmount(30) }}
-                    className="px-2.5 py-1 text-xs font-bold text-teal-700 bg-teal-50 rounded-lg hover:bg-teal-100 transition-colors"
-                  >
-                    + Refill
-                  </button>
-                  <button
-                    onClick={() => openEditModal(med)}
-                    className="px-2.5 py-1 text-xs font-semibold text-slate-600 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => setDeleteMed(med)}
-                    className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 rounded-lg hover:bg-rose-100 transition-colors"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+          {/* Structured Medicine Table */}
+          <div className="card p-0 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th className="px-6 py-3.5">Medicine Name</th>
+                    <th className="px-6 py-3.5">Dosage</th>
+                    <th className="px-6 py-3.5">Type</th>
+                    <th className="px-6 py-3.5">Instructions</th>
+                    <th className="px-6 py-3.5">Stock</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map(med => {
+                    const isLowStock = med.stock_count <= med.low_stock_threshold
+                    const isPrn = med.instructions?.toLowerCase().includes('as-needed') || med.instructions?.toLowerCase().includes('prn')
+
+                    return (
+                      <tr key={med.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className="w-3 h-3 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: med.color || '#2563EB' }}
+                            />
+                            <span className="font-bold text-slate-900">{med.name}</span>
+                            {isPrn && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
+                                PRN
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-slate-700 font-medium">{med.dosage}</td>
+                        <td className="px-6 py-4 text-slate-600 capitalize">{med.form || 'Tablet'}</td>
+                        <td className="px-6 py-4 text-xs text-slate-500 max-w-xs truncate">
+                          {med.instructions || 'As directed'}
+                        </td>
+                        <td className="px-6 py-4 font-mono font-bold text-slate-800">{med.stock_count}</td>
+                        <td className="px-6 py-4">
+                          <StatusBadge
+                            status={isLowStock ? 'low_stock' : 'active'}
+                            label={isLowStock ? 'Low Stock' : 'Active'}
+                          />
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => { setRefillMed(med); setRefillAmount(30) }}
+                              className="px-2.5 py-1 text-xs font-bold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
+                              title="Refill stock"
+                            >
+                              + Refill
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(med)}
+                              className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"
+                              title="Edit medicine"
+                              aria-label={`Edit ${med.name}`}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteMed(med)}
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                              title="Delete medicine"
+                              aria-label={`Delete ${med.name}`}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Add / Edit Medicine Modal */}
@@ -279,10 +375,10 @@ export default function Medicines() {
           onClose={() => setModalOpen(false)}
           footer={
             <>
-              <button onClick={() => setModalOpen(false)} className="btn-secondary">
+              <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleSubmit} className="btn-primary">
+              <button type="button" onClick={handleSubmit} className="btn-primary">
                 {editingMed ? 'Save Changes' : 'Add Medicine'}
               </button>
             </>
@@ -343,19 +439,18 @@ export default function Medicines() {
               />
             </div>
 
-            {/* As-Needed (PRN) Checkbox */}
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3">
               <input
                 type="checkbox"
                 id="is_prn_checkbox"
                 checked={formData.is_prn}
                 onChange={e => setFormData({ ...formData, is_prn: e.target.checked })}
-                className="mt-0.5 rounded text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer"
+                className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
               />
               <label htmlFor="is_prn_checkbox" className="text-xs text-slate-700 cursor-pointer">
                 <span className="font-bold text-slate-900 block">As-Needed Medication (PRN)</span>
                 <span className="text-slate-500">
-                  Allow taking this medication as needed without mandatory reminder schedules (e.g. Loperamide, Pain relievers).
+                  Allow taking this medication as needed without mandatory reminder schedules.
                 </span>
               </label>
             </div>
@@ -406,10 +501,10 @@ export default function Medicines() {
           onClose={() => setRefillMed(null)}
           footer={
             <>
-              <button onClick={() => setRefillMed(null)} className="btn-secondary">
+              <button type="button" onClick={() => setRefillMed(null)} className="btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleRefill} className="btn-primary">
+              <button type="button" onClick={handleRefill} className="btn-primary">
                 Add to Inventory
               </button>
             </>
@@ -440,10 +535,10 @@ export default function Medicines() {
           onClose={() => setDeleteMed(null)}
           footer={
             <>
-              <button onClick={() => setDeleteMed(null)} className="btn-secondary">
+              <button type="button" onClick={() => setDeleteMed(null)} className="btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleDelete} className="btn-danger">
+              <button type="button" onClick={handleDelete} className="btn-danger">
                 Delete Medicine
               </button>
             </>

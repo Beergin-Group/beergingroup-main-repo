@@ -1,27 +1,35 @@
-export default function StatCard({ label, value, sub, color = 'teal', icon }) {
+export default function StatCard({ label, value, sub, color = 'blue', icon, onClick }) {
   const COLOR_MAP = {
-    teal:   { bg: 'bg-teal-50',   text: 'text-teal-600',   border: 'border-teal-100' },
-    blue:   { bg: 'bg-sky-50',    text: 'text-sky-600',    border: 'border-sky-100' },
-    emerald:{ bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-100' },
-    amber:  { bg: 'bg-amber-50',  text: 'text-amber-600',  border: 'border-amber-100' },
-    rose:   { bg: 'bg-rose-50',   text: 'text-rose-600',   border: 'border-rose-100' },
-    indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', border: 'border-indigo-100' },
+    blue:    { card: 'bg-sky-50/60 border-sky-100',       iconBg: 'bg-blue-600 text-white',       arrow: 'text-blue-600' },
+    teal:    { card: 'bg-teal-50/70 border-teal-100',     iconBg: 'bg-teal-500 text-white',       arrow: 'text-teal-600' },
+    emerald: { card: 'bg-emerald-50/70 border-emerald-100', iconBg: 'bg-emerald-500 text-white',  arrow: 'text-emerald-600' },
+    amber:   { card: 'bg-amber-50/70 border-amber-100',   iconBg: 'bg-amber-500 text-white',      arrow: 'text-amber-600' },
+    rose:    { card: 'bg-rose-50/70 border-rose-100',     iconBg: 'bg-rose-500 text-white',       arrow: 'text-rose-600' },
+    indigo:  { card: 'bg-indigo-50/70 border-indigo-100', iconBg: 'bg-indigo-500 text-white',     arrow: 'text-indigo-600' },
   }
-  const theme = COLOR_MAP[color] || COLOR_MAP.teal
+  const theme = COLOR_MAP[color] || COLOR_MAP.blue
 
   return (
-    <div className={`card p-5 border ${theme.border} hover:shadow-md transition-shadow`}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{label}</span>
+    <div
+      onClick={onClick}
+      className={`rounded-2xl border p-4 transition-all ${theme.card} ${
+        onClick ? 'cursor-pointer hover:shadow-md hover:-translate-y-0.5' : ''
+      }`}
+    >
+      <div className="flex items-center gap-3">
         {icon && (
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${theme.bg} ${theme.text}`}>
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0 ${theme.iconBg}`}>
             {icon}
           </div>
         )}
-      </div>
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-3xl font-extrabold text-slate-900 tracking-tight">{value}</span>
-        {sub && <span className="text-xs text-slate-400 font-medium">{sub}</span>}
+        <div className="min-w-0 flex-1">
+          <span className="text-xs font-semibold text-slate-600 block truncate">{label}</span>
+          <div className="flex items-baseline justify-between gap-2 mt-0.5">
+            <span className="text-2xl font-extrabold text-slate-900 tracking-tight leading-none">{value}</span>
+            {onClick && <span className={`text-sm font-bold ${theme.arrow}`}>›</span>}
+          </div>
+          {sub && <span className="text-[11px] text-slate-500 font-medium block mt-1 truncate">{sub}</span>}
+        </div>
       </div>
     </div>
   )
