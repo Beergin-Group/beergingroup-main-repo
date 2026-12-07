@@ -63,6 +63,23 @@ const Adherence = {
       };
     });
 
+    // Missed & Skipped chronological dose items (Issue #63)
+    const missedDoseItems = logs
+      .filter(l => l.status === 'skipped' || (l.status === 'pending' && new Date(l.scheduled_time) < new Date()))
+      .sort((a, b) => new Date(b.scheduled_time) - new Date(a.scheduled_time))
+      .slice(0, 20)
+      .map(l => ({
+        id: l.id,
+        schedule_id: l.schedule_id,
+        medicine_id: l.medicine_id,
+        medicine_name: l.medicine_name || 'Medication',
+        dosage: l.dosage || '',
+        scheduled_time: l.scheduled_time,
+        status: l.status,
+        notes: l.notes || '',
+        recorded_at: l.recorded_at
+      }));
+
     return {
       overall_rate: adherenceRate,
       current_streak_days: currentStreak,
@@ -70,7 +87,8 @@ const Adherence = {
       taken_doses: takenLogs.length,
       skipped_doses: skippedLogs.length,
       missed_doses: missedLogs.length,
-      medicine_breakdown: medicineBreakdown
+      medicine_breakdown: medicineBreakdown,
+      missed_dose_items: missedDoseItems
     };
   },
 
