@@ -1,19 +1,54 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'services/notification_service.dart';
-import 'screens/dashboard_screen.dart';
-import 'screens/medicines_screen.dart';
-import 'screens/adherence_screen.dart';
-import 'screens/caregiver_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
+
+import 'services/api_service.dart';
+import 'services/auth_service.dart';
+import 'services/medicine_service.dart';
+import 'layouts/responsive_layout.dart';
+import 'layouts/mobile_scaffold.dart';
+import 'layouts/desktop_scaffold.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await NotificationService.init();
-  } catch (e) {
-    debugPrint('Notification init notice: $e');
+  await ApiService.initialize();
+
+  // Desktop Window Constraints Configuration (Task 3.1 & 3.2 Requirement)
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    try {
+      await windowManager.ensureInitialized();
+
+      const windowOptions = WindowOptions(
+        size: Size(1280, 800),
+        minimumSize: Size(1024, 768), // Enforces Issue #41 minimum constraint
+        center: true,
+        backgroundColor: Colors.transparent,
+        skipTaskbar: false,
+        titleBarStyle: TitleBarStyle.normal,
+        title: 'MediRemind — Cross-Platform Medicine & Prescription Reminder',
+      );
+
+      await windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager.show();
+        await windowManager.focus();
+      });
+    } catch (_) {
+      // Graceful fallback if window_manager native runner is mocked
+    }
   }
-  runApp(const MediRemindApp());
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => MedicineService()),
+      ],
+      child: const MediRemindApp(),
+    ),
+  );
 }
 
 class MediRemindApp extends StatelessWidget {
@@ -21,83 +56,43 @@ class MediRemindApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const primaryTeal = Color(0xFF0D9488);
+
     return MaterialApp(
       title: 'MediRemind',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0D9488),
-          primary: const Color(0xFF0D9488),
+          seedColor: primaryTeal,
+          primary: primaryTeal,
           secondary: const Color(0xFF0284C7),
           surface: Colors.white,
+          background: const Color(0xFFF8FAFC),
         ),
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        fontFamily: 'Segoe UI',
         appBarTheme: const AppBarTheme(
-          elevation: 0,
           backgroundColor: Colors.white,
+          elevation: 0,
           foregroundColor: Color(0xFF0F172A),
         ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
       ),
-      initialRoute: '/',
-      routes: {
-        '/': (context) => const MainNavigationShell(),
-        '/login': (context) => const LoginScreen(),
-      },
-    );
-  }
-}
-
-class MainNavigationShell extends StatefulWidget {
-  const MainNavigationShell({super.key});
-
-  @override
-  State<MainNavigationShell> createState() => _MainNavigationShellState();
-}
-
-class _MainNavigationShellState extends State<MainNavigationShell> {
-  int _currentIndex = 0;
-
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    MedicinesScreen(),
-    AdherenceScreen(),
-    CaregiverScreen(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: _screens[_currentIndex],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
+      home: Consumer<AuthService>(
+        builder: (context, auth, _) {
+          return auth.isAuthenticated
+              ? const ResponsiveLayout(
+                  mobileScaffold: MobileScaffold(),
+                  desktopScaffold: DesktopScaffold(),
+                )
+              : const LoginScreen();
         },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.today_outlined),
-            selectedIcon: Icon(Icons.today),
-            label: "Today's Doses",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            selectedIcon: Icon(Icons.medication),
-            label: 'Prescriptions',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Adherence',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people),
-            label: 'Caregiver',
-          ),
-        ],
       ),
     );
   }

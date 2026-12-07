@@ -37,13 +37,13 @@ Pre-seeded demo accounts are ready for instant login:
 ## 3. Core Feature Verification Matrix (QA Test Plan)
 
 ### Test Case 1: Cross-Platform Device Viewport Switching
-1. In the top black bar, click **"💻 Desktop View"**: Observe wide dashboard layout with persistent left navigation sidebar.
-2. Click **"📱 Mobile Phone Frame"**: Observe the interface dynamically adjust into an iPhone/Android handset frame with rounded corners, camera notch, and bottom tab bar navigation.
-3. Click **"📟 Tablet View"**: Observe fluid intermediate layout.
+1. In the top black bar, click **"Desktop View"**: Observe wide dashboard layout with persistent left navigation sidebar.
+2. Click **"Mobile Phone Frame"**: Observe the interface dynamically adjust into an iPhone/Android handset frame with rounded corners, camera notch, and bottom tab bar navigation.
+3. Click **"Tablet View"**: Observe fluid intermediate layout.
 - *Expected Result: PASS* — UI adapts seamlessly without broken elements.
 
 ### Test Case 2: Audible Chime & Notification Test
-1. Click the **"🔔 Test Reminder Chime"** button in the top bar.
+1. Click the **"Test Reminder Chime"** button in the top bar.
 2. Listen for the synthesized two-tone harmonic medical alert chime (powered by Web Audio API).
 3. If browser permissions allow, notice the system desktop notification appear.
 4. An in-app alert modal appears with "Mark Taken", "Snooze 15 Min", and "Dismiss".
@@ -58,7 +58,7 @@ Pre-seeded demo accounts are ready for instant login:
 ### Test Case 4: Dose Logging (Taken, Skipped, Snoozed)
 1. On Today's Dose Timeline, select any pending medication.
 2. Click **"Take"**: Status turns into green "✓ Taken", stock decreases by 1 unit.
-3. Click **"⏰ Snooze"**: Dose status changes to snoozed for 15 minutes.
+3. Click **"Snooze"**: Dose status changes to snoozed for 15 minutes.
 4. Click **"Skip"**: Status turns into red "✕ Skipped".
 - *Expected Result: PASS*.
 
@@ -73,7 +73,7 @@ Pre-seeded demo accounts are ready for instant login:
 1. Click the **"Adherence Report"** tab.
 2. Observe the **Overall Medication Adherence %** gauge and 7-day compliance bar chart.
 3. Review the compliance table grouped by each medicine.
-4. Click **"📥 Download CSV Report"**: A CSV file (`mediremind_adherence_report.csv`) downloads directly to your machine.
+4. Click **"Download CSV Report"**: A CSV file (`mediremind_adherence_report.csv`) downloads directly to your machine.
 - *Expected Result: PASS*.
 
 ### Test Case 7: Caregiver View & Dependent Prescriptions
@@ -98,13 +98,13 @@ During evaluation and real-world cross-device operations, the MediRemind Node.js
 │    `localhost` (127.0.0.1) refers strictly to the internal network stack    │
 │    of the host OS running that process. When a physical Android phone       │
 │    queries `http://localhost:5000`, the phone queries ITS OWN internal OS   │
-│    loopback adapter where no Node.js server exists (causing connection     │
+│    loopback adapter where no Node.js server exists (causing connection      │
 │    refused: `ERR_CONNECTION_REFUSED` / `SocketException`).                  │
 │                                                                             │
 │ 2. Subnet, Router & AP Client Isolation:                                    │
 │    Campus Wi-Fi, mobile hotspots, and home routers enforce Access Point (AP)│
 │    Client Isolation, preventing devices connected to the same Wi-Fi from    │
-│    talking to each other's private LAN IP addresses (e.g., 192.168.1.X).     │
+│    talking to each other's private LAN IP addresses (e.g., 192.168.1.X).    │
 │    Furthermore, mobile devices on 4G/5G cellular data reside on entirely    │
 │    different Carrier-Grade NAT (CGNAT) networks.                            │
 │                                                                             │
@@ -113,7 +113,7 @@ During evaluation and real-world cross-device operations, the MediRemind Node.js
 │    external cloud hosting (AWS EC2, Heroku, Render) is explicitly out of    │
 │    scope for this semester. Port forwarding solves this without cloud cost. │
 │                                                                             │
-│ 4. The Solution: VS Code Built-in Port Forwarding (Microsoft Dev Tunnels): │
+│ 4. The Solution: VS Code Built-in Port Forwarding (Microsoft Dev Tunnels):  │
 │    Creates an encrypted outbound HTTPS tunnel from the developer's laptop   │
 │    to Microsoft's global edge relay. It assigns a public HTTPS URL          │
 │    (`https://<tunnel-id>.devtunnels.ms`), allowing any physical smartphone  │
@@ -185,9 +185,9 @@ In the bottom panel of VS Code (where **Terminal**, **Output**, and **Problems**
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ PROBLEMS   OUTPUT   DEBUG CONSOLE   TERMINAL   PORTS ⚡                                  │
+│ PROBLEMS   OUTPUT   DEBUG CONSOLE   TERMINAL   PORTS                                     │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
-│ Forward a port to access your application from a browser or another device.             │
+│ Forward a port to access your application from a browser or another device.              │
 │                                                                                          │
 │  [ + Forward a Port ]                                                                    │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
@@ -206,7 +206,7 @@ Initially, VS Code forwards the port with **Private** visibility:
 ┌───────┬───────────────────────────────────┬────────────┬─────────────────────────────┐
 │ Port  │ Forwarded Address                 │ Visibility │ Label                       │
 ├───────┼───────────────────────────────────┼────────────┼─────────────────────────────┤
-│ 5000  │ localhost:5000                    │ Private 🔒 │ MediRemind Backend Server   │
+│ 5000  │ localhost:5000                    │ Private    │ MediRemind Backend Server   │
 └───────┴───────────────────────────────────┴────────────┴─────────────────────────────┘
 ```
 
@@ -215,14 +215,14 @@ Initially, VS Code forwards the port with **Private** visibility:
 #### Step 4: Switch Port Visibility to Public & Copy Address
 1. Right-click the forwarded port `5000` row.
 2. Navigate to **Port Visibility** ➔ Select **Public**.
-3. Confirm the visibility indicator switches from a lock icon (🔒 Private) to a globe icon (🌐 Public).
+3. Confirm the visibility indicator switches from a lock icon (Private) to a globe icon (Public).
 4. Right-click the **Forwarded Address** and select **Copy Local Address** (e.g., `https://xxxx-5000.asse.devtunnels.ms`).
 
 ```text
 ┌───────┬────────────────────────────────────────────┬────────────┬─────────────────────────────┐
 │ Port  │ Forwarded Address                          │ Visibility │ Label                       │
 ├───────┼────────────────────────────────────────────┼────────────┼─────────────────────────────┤
-│ 5000  │ https://abc123xy-5000.asse.devtunnels.ms   │ Public  🌐 │ MediRemind Backend Server   │
+│ 5000  │ https://abc123xy-5000.asse.devtunnels.ms   │ Public     │ MediRemind Backend Server   │
 └───────┴────────────────────────────────────────────┴────────────┴─────────────────────────────┘
 ```
 
@@ -300,79 +300,3 @@ curl -I https://<your-tunnel-id>.asse.devtunnels.ms/api/health
 ```
 
 When this response is received, the physical mobile device can authenticate, fetch prescription catalogs, log doses, and sync data in real time!
-
----
-
-### 4.10 Notification Settings & Battery Optimization Guide
-
-To ensure MediRemind delivers medication reminders reliably—even when the device is locked, idle, or restarted—both **Notification Permissions** and **Battery Optimization** settings must be configured properly on Android.
-
-#### 1. Required Android Permissions
-MediRemind declares the following permissions in `AndroidManifest.xml` to support scheduled medication alerts:
-- **`POST_NOTIFICATIONS`** (Android 13+): Allows the app to display medication reminder notifications.
-- **`SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`**: Ensures reminders fire at the exact scheduled time rather than being delayed by system batching.
-- **`RECEIVE_BOOT_COMPLETED`**: Reschedules pending medication alarms automatically after a device reboot.
-- **`WAKE_LOCK`**: Briefly wakes the device to trigger the reminder alert.
-
-#### 2. Enabling Notification Settings
-1. Open **Settings** on your Android device.
-2. Navigate to **Apps** ➔ **MediRemind** ➔ **Notifications**.
-3. Toggle **Allow notifications** to **ON**.
-4. Ensure reminder channels (e.g., **Medication Reminders**, **Snooze Alerts**) are enabled with **Sound** and **Pop on screen** turned on.
-5. *(Android 12+)* Go to **Apps** ➔ **MediRemind** ➔ **Alarms & reminders** and verify **Allow setting alarms and reminders** is enabled.
-
-#### 3. Disabling Battery Optimization (Preventing Missed Alarms)
-Aggressive OEM battery savers (Doze mode, App Standby) can delay or suppress background medication alarms. To exempt MediRemind:
-1. Open **Settings** ➔ **Apps** ➔ **MediRemind** ➔ **Battery** (or **App battery usage**).
-2. Select **Unrestricted** (instead of *Optimized* or *Restricted*).
-3. *(OEM-Specific Tips)*:
-   - **Samsung (One UI):** Disable *Put unused apps to sleep* for MediRemind under **Battery and device care** ➔ **Battery** ➔ **Background usage limits**.
-   - **Xiaomi (MIUI / HyperOS):** Enable **Autostart** and set **Battery saver** to **No restrictions** under **App info**.
-   - **OPPO / Realme / OnePlus:** Enable **Allow background activity** and **Allow auto-launch** in **App management**.
-   - **Huawei / Honor:** Set **App launch** to **Manage manually** and enable *Auto-launch*, *Secondary launch*, and *Run in background*.
-
-#### 4. Notification Payload Format & Snooze Duration
-When a scheduled medication dose is due, MediRemind dispatches a local notification with the following payload structure:
-
-```json
-{
-  "id": 1042,
-  "title": "Medication Reminder: Amoxicillin 500mg",
-  "body": "Time to take 1 capsule (Scheduled: 08:00 AM)",
-  "payload": {
-    "schedule_id": 42,
-    "medicine_id": 10,
-    "medicine_name": "Amoxicillin 500mg",
-    "dosage": "1 capsule",
-    "scheduled_time": "08:00",
-    "action": "DOSE_REMINDER"
-  },
-  "actions": ["Mark as Taken", "Snooze (15 min)"]
-}
-```
-
-- **Snooze Duration:** Selecting **Snooze** reschedules the exact alarm for **15 minutes** from the current time (`now + 15 minutes`) using `SCHEDULE_EXACT_ALARM`, preserving the original `schedule_id` and `medicine_id` in the payload.
-
-#### 5. Notification Delivery Troubleshooting
-
-| Symptom | Likely Cause | Resolution |
-| :--- | :--- | :--- |
-| **Notification never appears** | `POST_NOTIFICATIONS` permission denied (Android 13+). | Go to **Settings ➔ Apps ➔ MediRemind ➔ Notifications** and enable **Allow notifications**. |
-| **Alert fires 10–30 minutes late** | Android Doze mode / App Standby batching, or `Alarms & reminders` disabled. | Set Battery to **Unrestricted** and enable **Alarms & reminders** in App Info. |
-| **Alarms stop after phone restart** | `RECEIVE_BOOT_COMPLETED` blocked by OEM Autostart restrictions. | Enable **Autostart / Auto-launch** for MediRemind (Xiaomi, OPPO, Realme, Huawei). |
-| **Snooze does not re-trigger** | App killed in background before 15-minute snooze fires. | Lock MediRemind in Recents and set Battery usage to **Unrestricted**. |
-| **No sound or pop-up on lock screen** | Notification channel importance set to *Low* or *Silent*. | Set the **Medication Reminders** channel to **Urgent / High** with sound and pop-on-screen enabled. |
-
-#### 6. Physical Device Notification Screenshots (Defense Evidence)
-> [!NOTE]
-> Attach screenshots captured from a physical Android device here before final defense submission:
-> - `docs/images/notification_alert_lockscreen.png` — Medication reminder alert appearing on the physical phone lock screen.
-> - `docs/images/notification_snooze_15m.png` — Notification action buttons showing **Mark as Taken** and **Snooze (15 min)**.
-> - `docs/images/battery_unrestricted_setting.png` — Android App Info showing **Battery: Unrestricted**.
-
-#### 7. Quick Verification Checklist
-- [ ] **Notifications:** Enabled in system settings (with sound/vibration).
-- [ ] **Alarms & Reminders:** Allowed for exact timing.
-- [ ] **Battery Usage:** Set to **Unrestricted**.
-- [ ] **Snooze Test:** Tap **Snooze (15 min)** and confirm the follow-up alert fires after 15 minutes.
-- [ ] **Test Alert:** Trigger a test reminder in MediRemind (or schedule a dose 1 minute ahead) and lock the screen to confirm the alert fires on time.
