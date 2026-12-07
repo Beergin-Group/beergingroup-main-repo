@@ -331,8 +331,48 @@ Aggressive OEM battery savers (Doze mode, App Standby) can delay or suppress bac
    - **OPPO / Realme / OnePlus:** Enable **Allow background activity** and **Allow auto-launch** in **App management**.
    - **Huawei / Honor:** Set **App launch** to **Manage manually** and enable *Auto-launch*, *Secondary launch*, and *Run in background*.
 
-#### 4. Quick Verification Checklist
+#### 4. Notification Payload Format & Snooze Duration
+When a scheduled medication dose is due, MediRemind dispatches a local notification with the following payload structure:
+
+```json
+{
+  "id": 1042,
+  "title": "Medication Reminder: Amoxicillin 500mg",
+  "body": "Time to take 1 capsule (Scheduled: 08:00 AM)",
+  "payload": {
+    "schedule_id": 42,
+    "medicine_id": 10,
+    "medicine_name": "Amoxicillin 500mg",
+    "dosage": "1 capsule",
+    "scheduled_time": "08:00",
+    "action": "DOSE_REMINDER"
+  },
+  "actions": ["Mark as Taken", "Snooze (15 min)"]
+}
+```
+
+- **Snooze Duration:** Selecting **Snooze** reschedules the exact alarm for **15 minutes** from the current time (`now + 15 minutes`) using `SCHEDULE_EXACT_ALARM`, preserving the original `schedule_id` and `medicine_id` in the payload.
+
+#### 5. Notification Delivery Troubleshooting
+
+| Symptom | Likely Cause | Resolution |
+| :--- | :--- | :--- |
+| **Notification never appears** | `POST_NOTIFICATIONS` permission denied (Android 13+). | Go to **Settings ➔ Apps ➔ MediRemind ➔ Notifications** and enable **Allow notifications**. |
+| **Alert fires 10–30 minutes late** | Android Doze mode / App Standby batching, or `Alarms & reminders` disabled. | Set Battery to **Unrestricted** and enable **Alarms & reminders** in App Info. |
+| **Alarms stop after phone restart** | `RECEIVE_BOOT_COMPLETED` blocked by OEM Autostart restrictions. | Enable **Autostart / Auto-launch** for MediRemind (Xiaomi, OPPO, Realme, Huawei). |
+| **Snooze does not re-trigger** | App killed in background before 15-minute snooze fires. | Lock MediRemind in Recents and set Battery usage to **Unrestricted**. |
+| **No sound or pop-up on lock screen** | Notification channel importance set to *Low* or *Silent*. | Set the **Medication Reminders** channel to **Urgent / High** with sound and pop-on-screen enabled. |
+
+#### 6. Physical Device Notification Screenshots (Defense Evidence)
+> [!NOTE]
+> Attach screenshots captured from a physical Android device here before final defense submission:
+> - `docs/images/notification_alert_lockscreen.png` — Medication reminder alert appearing on the physical phone lock screen.
+> - `docs/images/notification_snooze_15m.png` — Notification action buttons showing **Mark as Taken** and **Snooze (15 min)**.
+> - `docs/images/battery_unrestricted_setting.png` — Android App Info showing **Battery: Unrestricted**.
+
+#### 7. Quick Verification Checklist
 - [ ] **Notifications:** Enabled in system settings (with sound/vibration).
 - [ ] **Alarms & Reminders:** Allowed for exact timing.
 - [ ] **Battery Usage:** Set to **Unrestricted**.
+- [ ] **Snooze Test:** Tap **Snooze (15 min)** and confirm the follow-up alert fires after 15 minutes.
 - [ ] **Test Alert:** Trigger a test reminder in MediRemind (or schedule a dose 1 minute ahead) and lock the screen to confirm the alert fires on time.
