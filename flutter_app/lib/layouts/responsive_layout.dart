@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Dynamic Responsive Layout Adapter (Task 3.7 / Issue #46)
-/// Detects viewport width and seamlessly switches between compact single-column
-/// mobile layouts (<600px) and wide multi-column desktop/tablet layouts (>=600px).
+/// Dynamic Responsive Layout Adapter (Task 3.7 / Issue #46 / Polish Task 5.2)
+/// Detects viewport width, shortest side, and orientation to seamlessly switch
+/// between ergonomic mobile layouts and wide multi-column desktop layouts.
+/// Prevents phone landscape rotation from incorrectly rendering desktop desktop layouts.
 class ResponsiveLayout extends StatelessWidget {
   final Widget mobileScaffold;
   final Widget desktopScaffold;
@@ -19,22 +20,38 @@ class ResponsiveLayout extends StatelessWidget {
     this.tabletScaffold,
   });
 
-  static bool isMobile(BuildContext context) =>
-      MediaQuery.of(context).size.width < mobileBreakpoint;
-
-  static bool isTablet(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    return width >= mobileBreakpoint && width < desktopBreakpoint;
+  /// Evaluates whether the current device is a smartphone based on shortest side
+  /// or compact width, ensuring safe behavior when rotating an Android phone.
+  static bool isMobile(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final shortestSide = media.size.shortestSide;
+    return shortestSide < mobileBreakpoint || media.size.width < mobileBreakpoint;
   }
 
-  static bool isDesktop(BuildContext context) =>
-      MediaQuery.of(context).size.width >= desktopBreakpoint;
+  static bool isTablet(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final width = media.size.width;
+    final shortestSide = media.size.shortestSide;
+    return shortestSide >= mobileBreakpoint && width >= mobileBreakpoint && width < desktopBreakpoint;
+  }
+
+  static bool isDesktop(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final width = media.size.width;
+    final shortestSide = media.size.shortestSide;
+    return shortestSide >= mobileBreakpoint && width >= desktopBreakpoint;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final shortestSide = media.size.shortestSide;
+    final isPhone = shortestSide < mobileBreakpoint;
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < mobileBreakpoint) {
+        // Smartphones (in both portrait and landscape orientation) stay on mobile layout
+        if (isPhone || constraints.maxWidth < mobileBreakpoint) {
           return mobileScaffold;
         } else if (constraints.maxWidth < desktopBreakpoint && tabletScaffold != null) {
           return tabletScaffold!;

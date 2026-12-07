@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/medicine_service.dart';
+import '../../widgets/empty_state_widget.dart';
 
 class MobileSchedulesScreen extends StatelessWidget {
   const MobileSchedulesScreen({super.key});
@@ -30,8 +31,10 @@ class MobileSchedulesScreen extends StatelessWidget {
           await medService.fetchSchedules();
         },
         child: grouped.isEmpty
-            ? const Center(
-                child: Text('No active schedules configured.', style: TextStyle(color: Color(0xFF94A3B8))),
+            ? const EmptyStateWidget(
+                icon: Icons.calendar_today_rounded,
+                title: 'No active schedules configured',
+                subtitle: 'Add dose times to your medication prescriptions to view your daily schedule breakdown.',
               )
             : ListView.builder(
                 padding: const EdgeInsets.all(16),

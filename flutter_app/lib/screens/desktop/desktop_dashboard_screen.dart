@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/desktop_stat_card.dart';
 import '../../widgets/skip_reason_dialog.dart';
+import '../../widgets/empty_state_widget.dart';
 
 class DesktopDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
@@ -224,14 +225,12 @@ class _DesktopDashboardScreenState extends State<DesktopDashboardScreen> {
                       ),
                       const SizedBox(height: 20),
                       if (medService.schedules.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 40),
-                          child: Center(
-                            child: Text(
-                              'No scheduled doses for today.',
-                              style: TextStyle(color: Color(0xFF94A3B8)),
-                            ),
-                          ),
+                        EmptyStateWidget(
+                          icon: Icons.event_available_rounded,
+                          title: 'No medications scheduled for today',
+                          subtitle: 'All your planned doses have been taken, or no reminder schedules are active for today.',
+                          actionLabel: 'Configure Schedules',
+                          onAction: () => widget.onNavigateTab(2),
                         )
                       else
                         ListView.separated(

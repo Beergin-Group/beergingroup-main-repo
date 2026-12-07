@@ -130,12 +130,26 @@ exports.record = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Medicine ID, scheduled time, and status are required.' });
     }
 
-    const medicine = await Medicine.findById(parseInt(medicine_id, 10));
+    const medId = Number(medicine_id);
+    if (!Number.isInteger(medId) || medId <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid medicine ID.' });
+    }
+
+    const parsedScheduledTime = new Date(scheduled_time);
+    if (Number.isNaN(parsedScheduledTime.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid scheduled_time timestamp.' });
+    }
+
+    const normStatus = status.toString().toLowerCase();
+    if (!['taken', 'skipped', 'snoozed', 'pending'].includes(normStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid dose status. Must be taken, skipped, snoozed, or pending.' });
+    }
+
+    const medicine = await Medicine.findById(medId);
     if (!medicine || Number(medicine.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ success: false, message: 'Medicine not found.' });
     }
 
-    const normStatus = status.toString().toLowerCase();
     const effectiveLoggedAt = logged_at || recorded_at || new Date().toISOString();
     const effectiveNotes = notes || skip_reason || '';
 
