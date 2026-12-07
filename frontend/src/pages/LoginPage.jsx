@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { compressAvatarFile } from '../utils/imageUtils'
+import Icon from '../components/Icons'
 
 export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false)
@@ -116,8 +117,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#eef3fa] flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl shadow-blue-900/10 border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-screen bg-[#0b1120] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-5xl bg-[#111A2C] rounded-3xl shadow-2xl shadow-blue-900/10 border border-slate-800 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
         {/* Left Blue Medical Showcase Panel */}
         <div className="lg:col-span-6 relative bg-gradient-to-br from-[#0A2558] via-[#1346A2] to-[#2563EB] text-white p-8 sm:p-10 flex flex-col justify-between overflow-hidden min-h-[300px]">
           {/* Decorative soft gradient waves */}
@@ -162,27 +163,27 @@ export default function LoginPage() {
         </div>
 
         {/* Right Form Panel */}
-        <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-center bg-white">
+        <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-center bg-[#111A2C]">
           <div className="max-w-md w-full mx-auto">
             <div className="text-center mb-6">
-              <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              <h2 className="text-2xl font-extrabold text-slate-100 tracking-tight">
                 {isRegister ? 'Create Your Account' : 'Welcome Back!'}
               </h2>
-              <p className="text-xs text-slate-500 font-medium mt-1">
+              <p className="text-xs text-slate-400 font-medium mt-1">
                 {isRegister ? 'Sign up to get started with MediRemind' : 'Sign in to continue to your account'}
               </p>
             </div>
 
             {successMessage && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-                <span className="text-emerald-600 font-bold text-sm">✓</span>
+              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs font-semibold flex items-center gap-2">
+                <Icon name="checkCircle" className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                 <span>{successMessage}</span>
               </div>
             )}
 
             {error && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
-                <span className="text-rose-500 font-bold text-sm">✕</span>
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
+                <Icon name="xCircle" className="w-4 h-4 text-rose-400 flex-shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -201,13 +202,13 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="group relative w-20 h-20 rounded-full bg-blue-50 border-2 border-dashed border-blue-300 hover:border-blue-500 flex items-center justify-center overflow-hidden transition-all"
+                    className="group relative w-20 h-20 rounded-full bg-blue-500/10 border-2 border-dashed border-blue-500/40 hover:border-blue-500 flex items-center justify-center overflow-hidden transition-all"
                     title="Upload profile photo"
                   >
                     {avatarUrl ? (
                       <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover" />
                     ) : (
-                      <svg className="w-8 h-8 text-blue-500 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-8 h-8 text-blue-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
                     )}
@@ -215,7 +216,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="text-xs font-bold text-slate-700 hover:text-blue-600 mt-1.5"
+                    className="text-xs font-bold text-slate-300 hover:text-blue-400 mt-1.5"
                   >
                     {avatarUrl ? 'Change Profile Photo' : 'Upload Profile Photo'}
                   </button>
@@ -224,9 +225,9 @@ export default function LoginPage() {
 
               {isRegister && (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 mb-1 block">Full Name *</label>
+                  <label className="text-xs font-bold text-slate-300 mb-1 block">Full Name *</label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
@@ -244,9 +245,9 @@ export default function LoginPage() {
               )}
 
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block">Email Address *</label>
+                <label className="text-xs font-bold text-slate-300 mb-1 block">Email Address *</label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
@@ -264,11 +265,11 @@ export default function LoginPage() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700 block">Password *</label>
-                  <span className="text-[10px] text-slate-400 font-medium">8-15 characters</span>
+                  <label className="text-xs font-bold text-slate-300 block">Password *</label>
+                  <span className="text-[10px] text-slate-500 font-medium">8-15 characters</span>
                 </div>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
@@ -286,7 +287,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -306,9 +307,9 @@ export default function LoginPage() {
               {isRegister && (
                 <>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">Confirm Password *</label>
+                    <label className="text-xs font-bold text-slate-300 mb-1 block">Confirm Password *</label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
@@ -326,7 +327,7 @@ export default function LoginPage() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
                         aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -338,7 +339,7 @@ export default function LoginPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">Account Role</label>
+                    <label className="text-xs font-bold text-slate-300 mb-1 block">Account Role</label>
                     <select
                       value={role}
                       onChange={e => setRole(e.target.value)}
@@ -358,9 +359,9 @@ export default function LoginPage() {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={e => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      className="w-4 h-4 rounded border-slate-600 text-blue-400 focus:ring-blue-500"
                     />
-                    <span className="text-xs font-semibold text-slate-600">Remember Me</span>
+                    <span className="text-xs font-semibold text-slate-500">Remember Me</span>
                   </label>
                 </div>
               )}
@@ -374,7 +375,7 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <div className="mt-6 text-center text-xs text-slate-500">
+            <div className="mt-6 text-center text-xs text-slate-400">
               {isRegister ? 'Already have an account? ' : "Don't have an account? "}
               <button
                 type="button"
@@ -383,7 +384,7 @@ export default function LoginPage() {
                   setError('')
                   setSuccessMessage('')
                 }}
-                className="font-bold text-blue-600 hover:text-blue-700"
+                className="font-bold text-blue-400 hover:text-blue-300"
               >
                 {isRegister ? 'Sign In' : 'Register here'}
               </button>

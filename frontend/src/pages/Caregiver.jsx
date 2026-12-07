@@ -6,12 +6,13 @@ import api from '../services/api'
 import PageHeader from '../components/PageHeader'
 import Spinner from '../components/Spinner'
 import Modal from '../components/Modal'
+import Icon from '../components/Icons'
 
 function DependentFormFields({ formData, setFormData, onSubmit }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="text-xs font-bold text-slate-700 block mb-1">Full Name *</label>
+        <label className="text-xs font-bold text-slate-300 block mb-1">Full Name *</label>
         <input
           type="text"
           required
@@ -24,7 +25,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1">Relationship</label>
+          <label className="text-xs font-bold text-slate-300 block mb-1">Relationship</label>
           <select
             value={formData.relationship}
             onChange={e => setFormData({ ...formData, relationship: e.target.value })}
@@ -40,7 +41,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
         </div>
 
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1">Age</label>
+          <label className="text-xs font-bold text-slate-300 block mb-1">Age</label>
           <input
             type="number"
             min="0"
@@ -55,7 +56,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
 
       {formData.relationship === 'Other' && (
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1">Specify Relationship *</label>
+          <label className="text-xs font-bold text-slate-300 block mb-1">Specify Relationship *</label>
           <input
             type="text"
             required
@@ -69,7 +70,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1">Email / Gmail Address</label>
+          <label className="text-xs font-bold text-slate-300 block mb-1">Email / Gmail Address</label>
           <input
             type="email"
             value={formData.email}
@@ -80,7 +81,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
         </div>
 
         <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1">Date of Birth</label>
+          <label className="text-xs font-bold text-slate-300 block mb-1">Date of Birth</label>
           <input
             type="date"
             value={formData.date_of_birth}
@@ -91,7 +92,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
       </div>
 
       <div>
-        <label className="text-xs font-bold text-slate-700 block mb-1">Address / Residence</label>
+        <label className="text-xs font-bold text-slate-300 block mb-1">Address / Residence</label>
         <input
           type="text"
           value={formData.address}
@@ -102,7 +103,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
       </div>
 
       <div>
-        <label className="text-xs font-bold text-slate-700 block mb-1">Emergency Contact Phone</label>
+        <label className="text-xs font-bold text-slate-300 block mb-1">Emergency Contact Phone</label>
         <input
           type="tel"
           value={formData.emergency_contact}
@@ -113,7 +114,7 @@ function DependentFormFields({ formData, setFormData, onSubmit }) {
       </div>
 
       <div>
-        <label className="text-xs font-bold text-slate-700 block mb-1">Medical Notes & Conditions</label>
+        <label className="text-xs font-bold text-slate-300 block mb-1">Medical Notes & Conditions</label>
         <textarea
           value={formData.notes}
           onChange={e => setFormData({ ...formData, notes: e.target.value })}
@@ -135,6 +136,7 @@ export default function Caregiver() {
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editingDep, setEditingDep] = useState(null)
   const [deleteDep, setDeleteDep] = useState(null)
+  const [confirmSave, setConfirmSave] = useState(null)
   const [search, setSearch] = useState('')
 
   const [formData, setFormData] = useState({
@@ -212,34 +214,43 @@ export default function Caregiver() {
     }
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault()
-    try {
-      setLoading(true)
-      await api.post('/caregiver/dependents', buildPayload())
-      toast.success(`Added ${formData.name} to dependents!`)
-      setModalOpen(false)
-      await refreshDependents()
-    } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to add dependent.'
-      toast.error(msg)
-    } finally {
-      setLoading(false)
+    if (!formData.name || !formData.name.trim()) {
+      toast.warning('Dependent name is required.')
+      return
     }
+    setConfirmSave({ mode: 'create', payload: buildPayload() })
   }
 
-  const handleUpdate = async (e) => {
+  const handleUpdate = (e) => {
     e.preventDefault()
     if (!editingDep) return
+    if (!formData.name || !formData.name.trim()) {
+      toast.warning('Dependent name is required.')
+      return
+    }
+    setConfirmSave({ mode: 'edit', id: editingDep.id, payload: buildPayload() })
+  }
+
+  const executeConfirmedSave = async () => {
+    if (!confirmSave) return
     try {
       setLoading(true)
-      await api.put(`/caregiver/dependents/${editingDep.id}`, buildPayload())
-      toast.success(`Updated ${formData.name}'s profile!`)
-      setEditModalOpen(false)
-      setEditingDep(null)
+      if (confirmSave.mode === 'create') {
+        await api.post('/caregiver/dependents', confirmSave.payload)
+        toast.success(`Added ${confirmSave.payload.name} to dependents!`)
+        setModalOpen(false)
+      } else {
+        await api.put(`/caregiver/dependents/${confirmSave.id}`, confirmSave.payload)
+        toast.success(`Updated ${confirmSave.payload.name}'s profile!`)
+        setEditModalOpen(false)
+        setEditingDep(null)
+      }
+      setConfirmSave(null)
       await refreshDependents()
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to update dependent.'
+      const msg = err.response?.data?.message || 'Failed to save dependent.'
       toast.error(msg)
     } finally {
       setLoading(false)
@@ -296,7 +307,7 @@ export default function Caregiver() {
       <div className="card p-3.5">
         <div className="relative">
           <svg
-            className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -318,14 +329,14 @@ export default function Caregiver() {
         <div className="xl:col-span-7 space-y-4">
           <div className="card p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-extrabold text-slate-900">
+              <h2 className="text-base font-extrabold text-slate-100">
                 Connected Dependents ({filteredDependents.length})
               </h2>
               {activeDependentId && (
                 <button
                   type="button"
                   onClick={() => setActiveDependentId(null)}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                  className="text-xs font-bold text-blue-400 hover:text-blue-300"
                 >
                   Exit Proxy Mode
                 </button>
@@ -335,9 +346,9 @@ export default function Caregiver() {
             {loading ? (
               <Spinner label="Updating profiles..." />
             ) : filteredDependents.length === 0 ? (
-              <div className="py-10 text-center text-slate-400">
-                <span className="text-3xl block mb-2">👥</span>
-                <p className="text-sm font-semibold text-slate-600">No dependents match your search</p>
+              <div className="py-10 text-center text-slate-500">
+                <Icon name="users" className="w-8 h-8 text-slate-500 block mx-auto mb-2" />
+                <p className="text-sm font-semibold text-slate-500">No dependents match your search</p>
                 <p className="text-xs mt-1">Add family members or dependents to manage their prescriptions.</p>
               </div>
             ) : (
@@ -351,8 +362,8 @@ export default function Caregiver() {
                       key={dep.id}
                       className={`p-4 rounded-2xl border transition-all ${
                         isSelected
-                          ? 'border-blue-500 bg-blue-50/40 ring-2 ring-blue-500/10'
-                          : 'border-slate-200/80 bg-slate-50/50 hover:bg-white'
+                          ? 'border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/10'
+                          : 'border-slate-800 bg-slate-800/50 hover:bg-[#1a2742]'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -361,13 +372,13 @@ export default function Caregiver() {
                             {initial}
                           </div>
                           <div className="min-w-0">
-                            <h3 className="font-extrabold text-slate-900 text-base truncate">{dep.name}</h3>
-                            <p className="text-xs text-slate-500 font-medium">{dep.relationship}</p>
+                            <h3 className="font-extrabold text-slate-100 text-base truncate">{dep.name}</h3>
+                            <p className="text-xs text-slate-400 font-medium">{dep.relationship}</p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
                             {isSelected ? 'Active Proxy' : 'Connected'}
                           </span>
                           <button
@@ -375,8 +386,8 @@ export default function Caregiver() {
                             onClick={() => handleSwitchProfile(dep.id, dep.name)}
                             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
                               isSelected
-                                ? 'bg-slate-200 text-slate-800 hover:bg-slate-300'
-                                : 'bg-blue-600 text-white hover:bg-blue-700'
+                                ? 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                                : 'bg-blue-600 text-white hover:bg-blue-500'
                             }`}
                           >
                             {isSelected ? 'Exit Proxy' : 'Switch to Profile'}
@@ -384,14 +395,14 @@ export default function Caregiver() {
                           <button
                             type="button"
                             onClick={() => openEditModal(dep)}
-                            className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 bg-white"
+                            className="px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 rounded-lg border border-slate-800 bg-[#111A2C]"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteDep(dep)}
-                            className="px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg"
+                            className="px-2.5 py-1.5 text-xs font-semibold text-rose-400 hover:bg-rose-500/10 rounded-lg"
                           >
                             Remove
                           </button>
@@ -399,13 +410,13 @@ export default function Caregiver() {
                       </div>
 
                       {(dep.email || dep.age || dep.address || dep.emergency_contact || dep.notes) && (
-                        <div className="mt-3 pt-3 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-500">
-                          {dep.email && <p>Email: <strong className="text-slate-700 font-mono">{dep.email}</strong></p>}
-                          {dep.age && <p>Age: <strong className="text-slate-700">{dep.age} yrs</strong></p>}
-                          {dep.emergency_contact && <p>Emergency: <strong className="text-slate-700">{dep.emergency_contact}</strong></p>}
-                          {dep.address && <p>Address: <strong className="text-slate-700">{dep.address}</strong></p>}
+                        <div className="mt-3 pt-3 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-400">
+                          {dep.email && <p>Email: <strong className="text-slate-300 font-mono">{dep.email}</strong></p>}
+                          {dep.age && <p>Age: <strong className="text-slate-300">{dep.age} yrs</strong></p>}
+                          {dep.emergency_contact && <p>Emergency: <strong className="text-slate-300">{dep.emergency_contact}</strong></p>}
+                          {dep.address && <p>Address: <strong className="text-slate-300">{dep.address}</strong></p>}
                           {dep.notes && (
-                            <p className="sm:col-span-2 italic text-slate-600 mt-1">"{dep.notes}"</p>
+                            <p className="sm:col-span-2 italic text-slate-500 mt-1">"{dep.notes}"</p>
                           )}
                         </div>
                       )}
@@ -419,9 +430,9 @@ export default function Caregiver() {
 
         {/* Right: Recent Activity Feed */}
         <div className="xl:col-span-5 card p-6">
-          <h2 className="text-base font-extrabold text-slate-900 mb-4">Recent Activity</h2>
+          <h2 className="text-base font-extrabold text-slate-100 mb-4">Recent Activity</h2>
           {recentActivity.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-10 text-center text-xs text-slate-500">
               No recent medication logs recorded yet.
             </div>
           ) : (
@@ -430,27 +441,31 @@ export default function Caregiver() {
                 const isTaken = item.status === 'taken'
                 const isSkipped = item.status === 'skipped'
                 return (
-                  <div key={item.id} className="flex items-start gap-3 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
+                  <div key={item.id} className="flex items-start gap-3 pb-3 border-b border-slate-800/70 last:border-b-0 last:pb-0">
                     <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+                      className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${
                         isTaken
-                          ? 'bg-emerald-50 text-emerald-600'
+                          ? 'bg-emerald-500/10 text-emerald-400'
                           : isSkipped
-                          ? 'bg-rose-50 text-rose-600'
-                          : 'bg-blue-50 text-blue-600'
+                          ? 'bg-rose-500/10 text-rose-400'
+                          : 'bg-blue-500/10 text-blue-400'
                       }`}
                     >
-                      {isTaken ? '✓' : isSkipped ? '✕' : '⏳'}
+                      <Icon
+                        name={isTaken ? 'check' : isSkipped ? 'x' : 'clock'}
+                        className="w-4 h-4"
+                        strokeWidth={2.4}
+                      />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-900 truncate">
+                      <p className="text-xs font-bold text-slate-100 truncate">
                         {item.medicine_name} ({item.dosage})
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-400">
                         Marked as <span className="capitalize font-semibold">{item.status}</span>
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400 flex-shrink-0">
+                    <span className="text-[10px] font-mono text-slate-500 flex-shrink-0">
                       {formatDateTime(item.recorded_at || item.scheduled_time).split('·')[1]?.trim() || ''}
                     </span>
                   </div>
@@ -517,9 +532,32 @@ export default function Caregiver() {
             </>
           }
         >
-          <p className="text-sm text-slate-600">
-            Are you sure you want to remove <strong className="text-slate-900">{deleteDep.name}</strong>?
+          <p className="text-sm text-slate-500">
+            Are you sure you want to remove <strong className="text-slate-100">{deleteDep.name}</strong>?
             Their profile and linked medication schedules will be detached.
+          </p>
+        </Modal>
+      )}
+
+      {/* Save Confirmation Modal */}
+      {confirmSave && (
+        <Modal
+          title={confirmSave.mode === 'create' ? 'Confirm New Dependent' : 'Confirm Dependent Changes'}
+          onClose={() => setConfirmSave(null)}
+          footer={
+            <>
+              <button type="button" onClick={() => setConfirmSave(null)} className="btn-secondary">
+                Cancel
+              </button>
+              <button type="button" onClick={executeConfirmedSave} disabled={loading} className="btn-primary">
+                Confirm Save
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-300">
+            Are you sure you want to {confirmSave.mode === 'create' ? 'add' : 'update'}{' '}
+            <strong className="text-slate-100">{confirmSave.payload.name}</strong>?
           </p>
         </Modal>
       )}

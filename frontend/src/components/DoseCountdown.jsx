@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useAuth } from '../context/AuthContext'
 
 export function parseDoseTargetTime(targetTimeIso) {
   if (!targetTimeIso) return null
@@ -27,6 +28,7 @@ export default function DoseCountdown({ targetTimeIso, onAlarm }) {
   const [timeLeft, setTimeLeft] = useState('')
   const alarmTriggeredRef = useRef(false)
   const onAlarmRef = useRef(onAlarm)
+  const { notificationPrefs } = useAuth()
 
   useEffect(() => {
     onAlarmRef.current = onAlarm
@@ -45,11 +47,15 @@ export default function DoseCountdown({ targetTimeIso, onAlarm }) {
       return
     }
 
+    // Apply reminder lead time from user preferences
+    const leadMinutes = notificationPrefs?.reminder_lead_minutes || 0
+    const adjustedTargetDate = new Date(targetDate.getTime() - (leadMinutes * 60 * 1000))
+
     let interval = null
 
     const update = () => {
       const now = new Date().getTime()
-      const diff = targetDate.getTime() - now
+      const diff = adjustedTargetDate.getTime() - now
 
       if (diff <= 0) {
         setTimeLeft('Due now')
@@ -84,10 +90,10 @@ export default function DoseCountdown({ targetTimeIso, onAlarm }) {
     return () => {
       if (interval) clearInterval(interval)
     }
-  }, [targetTimeIso])
+  }, [targetTimeIso, notificationPrefs?.reminder_lead_minutes])
 
   return (
-    <span className="font-mono text-teal-600 font-bold tracking-tight">
+    <span className="font-mono text-blue-400 font-bold tracking-tight">
       {timeLeft}
     </span>
   )

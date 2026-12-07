@@ -14,7 +14,7 @@ export default function AdherenceRing({
   const offset = circumference - (safePct / 100) * circumference
 
   let strokeColor = '#10b981' // Emerald (>= 80)
-  let trackColor = '#e2e8f0'
+  let trackColor = '#26324e'
   if (safePct < 50) {
     strokeColor = '#ef4444' // Rose (< 50)
   } else if (safePct < 80) {
@@ -47,16 +47,16 @@ export default function AdherenceRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-        <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-none tracking-tight">
+        <span className="text-2xl sm:text-3xl font-extrabold text-slate-100 leading-none tracking-tight">
           {safePct}%
         </span>
         {label && (
-          <span className="text-[11px] font-semibold text-slate-500 mt-1 leading-tight">
+          <span className="text-[11px] font-semibold text-slate-400 mt-1 leading-tight">
             {label}
           </span>
         )}
         {sublabel && (
-          <span className="text-[10px] font-medium text-slate-400 leading-tight">
+          <span className="text-[10px] font-medium text-slate-500 leading-tight">
             {sublabel}
           </span>
         )}

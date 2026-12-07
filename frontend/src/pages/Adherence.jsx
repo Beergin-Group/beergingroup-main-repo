@@ -5,6 +5,7 @@ import PageHeader from '../components/PageHeader'
 import StatCard from '../components/StatCard'
 import Spinner from '../components/Spinner'
 import AdherenceRing from '../components/AdherenceRing'
+import Icon from '../components/Icons'
 
 export default function Adherence() {
   const { activeDependentId } = useAuth()
@@ -45,8 +46,8 @@ export default function Adherence() {
         subtitle="Monitor your medication adherence analytics, daily streaks, and prescription breakdown."
         actions={
           <div className="flex items-center gap-2.5">
-            <span className="text-xs font-bold px-3 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70">
-              🔥 {summary?.current_streak_days || 0} Day Streak
+            <span className="text-xs font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/30 inline-flex items-center gap-1.5">
+              <Icon name="flame" className="w-3.5 h-3.5" /> {summary?.current_streak_days || 0} Day Streak
             </span>
             <button type="button" onClick={loadAdherence} className="btn-secondary">
               ↻ Refresh Report
@@ -67,8 +68,8 @@ export default function Adherence() {
               sublabel="Adherence"
             />
             <div className="text-center sm:text-left">
-              <p className="text-sm font-extrabold text-slate-900">30-Day Compliance</p>
-              <p className="text-xs text-slate-500 mt-1 max-w-[180px] leading-relaxed">
+              <p className="text-sm font-extrabold text-slate-100">30-Day Compliance</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-[180px] leading-relaxed">
                 {(summary?.overall_rate || 0) >= 80
                   ? 'Excellent adherence! Keep maintaining your schedule.'
                   : 'Stay consistent with daily reminders to raise your score.'}
@@ -83,28 +84,28 @@ export default function Adherence() {
             value={summary?.total_logged_doses || 0}
             sub="logged events"
             color="blue"
-            icon="📋"
+            icon={<Icon name="clipboard" className="w-5 h-5" />}
           />
           <StatCard
             label="Taken Doses"
             value={summary?.taken_doses || 0}
             sub="completed on track"
             color="emerald"
-            icon="✓"
+            icon={<Icon name="check" className="w-5 h-5" strokeWidth={2.4} />}
           />
           <StatCard
             label="Missed Doses"
             value={summary?.missed_doses || 0}
             sub="overdue pending"
             color="rose"
-            icon="!"
+            icon={<Icon name="alert" className="w-5 h-5" />}
           />
           <StatCard
             label="Skipped Doses"
             value={summary?.skipped_doses || 0}
             sub="marked as skipped"
             color="indigo"
-            icon="✕"
+            icon={<Icon name="x" className="w-5 h-5" strokeWidth={2.4} />}
           />
         </div>
       </div>
@@ -113,18 +114,18 @@ export default function Adherence() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 card p-6">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="text-base font-extrabold text-slate-900">Adherence Trend (Past 7 Days)</h2>
-            <span className="text-xs font-semibold text-slate-400">Daily compliance %</span>
+            <h2 className="text-base font-extrabold text-slate-100">Adherence Trend (Past 7 Days)</h2>
+            <span className="text-xs font-semibold text-slate-500">Daily compliance %</span>
           </div>
           <div className="grid grid-cols-7 gap-3 text-center">
             {weekly.map((day, idx) => (
               <div key={idx} className="flex flex-col items-center">
-                <span className="text-[11px] font-bold uppercase text-slate-400 mb-2">{day.day_name}</span>
-                <div className="w-full max-w-[44px] bg-slate-100 rounded-xl h-32 relative flex items-end overflow-hidden p-1">
+                <span className="text-[11px] font-bold uppercase text-slate-500 mb-2">{day.day_name}</span>
+                <div className="w-full max-w-[44px] bg-slate-800 rounded-xl h-32 relative flex items-end overflow-hidden p-1">
                   <div
                     className={`w-full rounded-lg transition-all duration-500 ${
                       day.total_doses === 0
-                        ? 'bg-slate-200'
+                        ? 'bg-slate-700'
                         : day.rate >= 80
                         ? 'bg-blue-600'
                         : day.rate >= 50
@@ -134,10 +135,10 @@ export default function Adherence() {
                     style={{ height: `${day.total_doses === 0 ? 0 : Math.max(12, day.rate)}%` }}
                   />
                 </div>
-                <span className="text-xs font-bold text-slate-800 mt-2 font-mono">
+                <span className="text-xs font-bold text-slate-200 mt-2 font-mono">
                   {day.total_doses === 0 ? '—' : `${day.rate}%`}
                 </span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] text-slate-500">
                   {day.taken_doses}/{day.total_doses}
                 </span>
               </div>
@@ -146,9 +147,9 @@ export default function Adherence() {
         </div>
 
         <div className="lg:col-span-5 card p-6">
-          <h2 className="text-base font-extrabold text-slate-900 mb-4">By Medicine</h2>
+          <h2 className="text-base font-extrabold text-slate-100 mb-4">By Medicine</h2>
           {breakdown.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-500">
               No medication breakdown available yet.
             </div>
           ) : (
@@ -156,10 +157,10 @@ export default function Adherence() {
               {breakdown.slice(0, 5).map(med => (
                 <div key={`bar-${med.id}`} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-800 truncate pr-2">{med.name}</span>
-                    <span className="font-mono font-bold text-slate-700">{med.adherence_rate}%</span>
+                    <span className="font-bold text-slate-200 truncate pr-2">{med.name}</span>
+                    <span className="font-mono font-bold text-slate-300">{med.adherence_rate}%</span>
                   </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                  <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -177,12 +178,12 @@ export default function Adherence() {
 
       {/* Per-Medication Compliance Breakdown Table */}
       <div className="card p-0 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100">
-          <h2 className="text-base font-extrabold text-slate-900">Per-Medication Compliance Breakdown</h2>
+        <div className="px-6 py-4 border-b border-slate-800/70">
+          <h2 className="text-base font-extrabold text-slate-100">Per-Medication Compliance Breakdown</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+            <thead className="bg-slate-800/50 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800/70">
               <tr>
                 <th className="px-6 py-3.5">Medicine</th>
                 <th className="px-6 py-3.5">Dosage</th>
@@ -191,17 +192,17 @@ export default function Adherence() {
                 <th className="px-6 py-3.5">Stock Level</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-800">
               {breakdown.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={5} className="px-6 py-8 text-center text-xs text-slate-500">
                     No medications recorded yet.
                   </td>
                 </tr>
               ) : (
                 breakdown.map(med => (
-                  <tr key={med.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-6 py-4 font-bold text-slate-900">
+                  <tr key={med.id} className="hover:bg-slate-800/50 transition-colors">
+                    <td className="px-6 py-4 font-bold text-slate-100">
                       <div className="flex items-center gap-2.5">
                         <div
                           className="w-2.5 h-2.5 rounded-full flex-shrink-0"
@@ -210,23 +211,23 @@ export default function Adherence() {
                         <span>{med.name}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-xs text-slate-500">{med.dosage}</td>
-                    <td className="px-6 py-4 font-mono text-xs text-slate-700">
+                    <td className="px-6 py-4 text-xs text-slate-400">{med.dosage}</td>
+                    <td className="px-6 py-4 font-mono text-xs text-slate-300">
                       {med.taken_doses} / {med.total_doses} doses
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-24 bg-slate-100 rounded-full h-2 overflow-hidden">
+                        <div className="w-24 bg-slate-800 rounded-full h-2 overflow-hidden">
                           <div
                             className="bg-blue-600 h-full rounded-full"
                             style={{ width: `${med.adherence_rate}%` }}
                           />
                         </div>
-                        <span className="font-mono text-xs font-bold text-slate-800">{med.adherence_rate}%</span>
+                        <span className="font-mono text-xs font-bold text-slate-200">{med.adherence_rate}%</span>
                       </div>
                     </td>
                     <td className="px-6 py-4 font-mono text-xs">
-                      <span className={med.is_low_stock ? 'text-amber-600 font-bold' : 'text-slate-700'}>
+                      <span className={med.is_low_stock ? 'text-amber-400 font-bold' : 'text-slate-300'}>
                         {med.stock_count} units {med.is_low_stock && '(Low)'}
                       </span>
                     </td>

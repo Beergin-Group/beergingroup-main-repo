@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react'
+import Icon from '../components/Icons'
 
 const ToastContext = createContext(null)
 
@@ -57,20 +58,20 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
-      {/* Top-Center Toast Container (z-40 sits below active z-[100] Modals; pointer-events-none prevents blocking) */}
-      <div className="fixed top-5 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2.5 pointer-events-none w-full max-w-md px-4">
+      {/* Top-Center Toast Container (sits above z-[100] Modals) */}
+      <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[120] flex flex-col items-center gap-2.5 pointer-events-none w-full max-w-md px-4">
         {toasts.map((t) => {
-          let bgStyle = 'bg-slate-900 text-white border-slate-700'
-          let icon = 'ℹ️'
+          let bgStyle = 'bg-slate-800 text-slate-100 border-slate-700'
+          let iconName = 'info'
           if (t.type === 'success') {
-            bgStyle = 'bg-emerald-700 text-white border-emerald-600 shadow-emerald-900/30'
-            icon = '✓'
+            bgStyle = 'bg-emerald-600/90 text-white border-emerald-500/50 shadow-emerald-950/30'
+            iconName = 'checkCircle'
           } else if (t.type === 'error') {
-            bgStyle = 'bg-rose-700 text-white border-rose-600 shadow-rose-900/30'
-            icon = '✕'
+            bgStyle = 'bg-rose-600/90 text-white border-rose-500/50 shadow-rose-950/30'
+            iconName = 'xCircle'
           } else if (t.type === 'warning') {
-            bgStyle = 'bg-amber-600 text-white border-amber-500 shadow-amber-900/30'
-            icon = '⚠️'
+            bgStyle = 'bg-amber-500/90 text-slate-950 border-amber-400/50 shadow-amber-950/30'
+            iconName = 'alert'
           }
 
           return (
@@ -80,18 +81,18 @@ export function ToastProvider({ children }) {
               role="alert"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px] font-black flex-shrink-0">
-                  {icon}
+                <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+                  <Icon name={iconName} className="w-3.5 h-3.5" strokeWidth={2.4} />
                 </span>
                 <span className="truncate break-words">{t.message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => removeToast(t.id)}
-                className="pointer-events-auto text-white/70 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors flex-shrink-0 text-sm leading-none"
+                className="pointer-events-auto text-white/70 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors flex-shrink-0"
                 aria-label="Close toast"
               >
-                ✕
+                <Icon name="x" className="w-3.5 h-3.5" strokeWidth={2.4} />
               </button>
             </div>
           )

@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useToast, startAlarmSound, stopAlarmSound } from '../context/ToastContext'
+import { parseDoseTargetTime } from './DoseCountdown'
+import Icon from './Icons'
 import api from '../services/api'
 import Modal from './Modal'
 
@@ -89,6 +92,14 @@ export default function AppShell() {
   const [alerts, setAlerts] = useState({ pendingDoses: [], lowStock: [] })
   const bellRef = useRef(null)
   const navigate = useNavigate()
+  const { toast } = useToast()
+
+  // Global Alarm State (persists across all pages)
+  const [todayDoses, setTodayDoses] = useState([])
+  const [alarmDose, setAlarmDose] = useState(null)
+  const [alarmModalOpen, setAlarmModalOpen] = useState(false)
+  const [alarmActionLoading, setAlarmActionLoading] = useState(false)
+  const triggeredAlarmKeyRef = useRef(null)
 
   const handleConfirmLogout = () => {
     setShowLogoutModal(false)
@@ -111,8 +122,11 @@ export default function AppShell() {
           api.get('/medicines', { params: activeDependentId ? { dependent_id: activeDependentId } : {} })
         ])
         if (!active) return
-        const pendingDoses = (todayRes.data?.data || []).filter(
-          d => d.status === 'pending' || d.status === 'upcoming'
+        // Only count pending doses (not upcoming) for notification bell
+        const allDoses = todayRes.data?.data || []
+        setTodayDoses(allDoses)
+        const pendingDoses = allDoses.filter(
+          d => d.status === 'pending'
         )
         const lowStock = notificationPrefs.low_stock_alerts
           ? (medRes.data?.data || []).filter(m => m.stock_count <= (m.low_stock_threshold ?? 5))
@@ -123,8 +137,93 @@ export default function AppShell() {
       }
     }
     loadAlerts()
-    return () => { active = false }
+    const pollInterval = setInterval(loadAlerts, 15000)
+    return () => {
+      active = false
+      clearInterval(pollInterval)
+    }
   }, [activeDependentId, notificationPrefs.low_stock_alerts])
+
+  // Global 1-second alarm check across all pages (no 5-second skip)
+  useEffect(() => {
+    const checkDueDoses = () => {
+      const leadMinutes = notificationPrefs?.reminder_lead_minutes || 0
+      const nowMs = Date.now()
+
+      const dueDose = todayDoses.find(d => {
+        if (d.status !== 'pending' && d.status !== 'upcoming') return false
+        const target = parseDoseTargetTime(d.scheduled_time)
+        if (!target) return false
+        const adjustedMs = target.getTime() - (leadMinutes * 60 * 1000)
+        return adjustedMs <= nowMs
+      })
+
+      if (dueDose) {
+        const alarmKey = `${dueDose.schedule_id}-${dueDose.scheduled_time}`
+        if (triggeredAlarmKeyRef.current !== alarmKey) {
+          triggeredAlarmKeyRef.current = alarmKey
+          setAlarmDose(dueDose)
+          setAlarmModalOpen(true)
+          if (notificationPrefs?.browser_notifications !== false) {
+            toast.warning(`Medication Alarm: It's time to take ${dueDose.medicine_name}!`)
+          }
+        }
+      }
+    }
+
+    checkDueDoses()
+    const tick = setInterval(checkDueDoses, 1000)
+    return () => clearInterval(tick)
+  }, [todayDoses, notificationPrefs?.reminder_lead_minutes, notificationPrefs?.browser_notifications, toast])
+
+  // Continuous alarm sound while modal is open
+  useEffect(() => {
+    if (alarmModalOpen && notificationPrefs?.alarm_sound !== false) {
+      startAlarmSound()
+    } else {
+      stopAlarmSound()
+    }
+  }, [alarmModalOpen, notificationPrefs?.alarm_sound])
+
+  useEffect(() => {
+    return () => stopAlarmSound()
+  }, [])
+
+  const handleGlobalAlarmAction = async (status, notes) => {
+    if (!alarmDose) return
+    try {
+      setAlarmActionLoading(true)
+      await api.post('/dose-logs', {
+        schedule_id: alarmDose.schedule_id,
+        medicine_id: alarmDose.medicine_id,
+        dependent_id: activeDependentId || null,
+        scheduled_time: alarmDose.scheduled_time,
+        status,
+        notes
+      })
+      setAlarmModalOpen(false)
+      stopAlarmSound()
+      setTodayDoses(prev =>
+        prev.map(d =>
+          d.schedule_id === alarmDose.schedule_id && d.scheduled_time === alarmDose.scheduled_time
+            ? { ...d, status }
+            : d
+        )
+      )
+      window.dispatchEvent(new CustomEvent('mediremind:dose-updated'))
+      if (notificationPrefs?.browser_notifications !== false) {
+        if (status === 'taken') {
+          toast.success(`Marked ${alarmDose.medicine_name} as taken!`)
+        } else {
+          toast.info(`Snoozed ${alarmDose.medicine_name} reminder.`)
+        }
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to record dose.')
+    } finally {
+      setAlarmActionLoading(false)
+    }
+  }
 
   useEffect(() => {
     const handleOutsideClick = (e) => {
@@ -152,7 +251,7 @@ export default function AppShell() {
   const totalAlerts = alerts.pendingDoses.length + alerts.lowStock.length
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#f4f7fb]">
+    <div className="flex h-screen overflow-hidden bg-[#0b1120]">
       {/* Deep Navy Sidebar */}
       <aside
         className={`${
@@ -250,12 +349,12 @@ export default function AppShell() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header */}
-        <header className="h-16 bg-white border-b border-slate-200/80 px-5 sm:px-7 flex items-center justify-between gap-4 flex-shrink-0">
+        <header className="relative z-40 h-16 bg-[#0d1526]/85 backdrop-blur border-b border-slate-800/80 px-5 sm:px-7 flex items-center justify-between gap-4 flex-shrink-0">
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <button
               type="button"
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none"
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-100 hover:bg-slate-800 transition-colors focus:outline-none"
               title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
               aria-label="Toggle navigation menu"
             >
@@ -266,7 +365,7 @@ export default function AppShell() {
 
             <form onSubmit={handleGlobalSearchSubmit} className="relative flex-1 hidden sm:block">
               <svg
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -278,14 +377,14 @@ export default function AppShell() {
                 value={globalSearch}
                 onChange={e => setGlobalSearch(e.target.value)}
                 placeholder="Search anything..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-100/80 border border-transparent text-xs font-medium text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-blue-500/40 focus:outline-none focus:ring-2 focus:ring-blue-500/10 transition-all"
+                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-800/60 border border-transparent text-xs font-medium text-slate-300 placeholder:text-slate-500 focus:bg-[#111A2C] focus:border-blue-500/40 focus:outline-none focus:ring-2 focus:ring-blue-500/10 transition-all"
               />
             </form>
           </div>
 
           <div className="flex items-center gap-3">
             {activeDependentId && (
-              <span className="text-xs font-semibold px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200/70 rounded-full">
+              <span className="text-xs font-semibold px-2.5 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/30 rounded-full">
                 Caregiver Proxy Mode
               </span>
             )}
@@ -295,7 +394,7 @@ export default function AppShell() {
               <button
                 type="button"
                 onClick={() => setBellOpen(!bellOpen)}
-                className="relative p-2 rounded-xl text-slate-600 hover:text-blue-600 hover:bg-blue-50/70 transition-colors"
+                className="relative p-2 rounded-xl text-slate-500 hover:text-blue-400 hover:bg-blue-500/10 transition-colors"
                 aria-label="View notifications"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -309,14 +408,14 @@ export default function AppShell() {
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 z-30 overflow-hidden animate-fade-in">
-                  <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">Notifications & Alerts</span>
-                    <span className="text-[11px] font-semibold text-blue-600">{totalAlerts} active</span>
+                <div className="absolute right-0 mt-2 w-80 bg-[#111A2C] rounded-2xl shadow-xl border border-slate-800 z-[999] overflow-hidden animate-fade-in">
+                  <div className="px-4 py-3 border-b border-slate-800/70 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-200">Notifications & Alerts</span>
+                    <span className="text-[11px] font-semibold text-blue-400">{totalAlerts} active</span>
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-800">
                     {totalAlerts === 0 ? (
-                      <div className="p-5 text-center text-xs text-slate-400">
+                      <div className="p-5 text-center text-xs text-slate-500">
                         All caught up! No pending doses or low stock alerts.
                       </div>
                     ) : (
@@ -326,12 +425,12 @@ export default function AppShell() {
                             key={`dose-${i}`}
                             type="button"
                             onClick={() => { setBellOpen(false); navigate('/') }}
-                            className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start gap-2.5"
+                            className="w-full text-left px-4 py-3 hover:bg-slate-800/50 transition-colors flex items-start gap-2.5"
                           >
                             <span className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 flex-shrink-0" />
                             <div>
-                              <p className="text-xs font-bold text-slate-800">{d.medicine_name} ({d.dosage})</p>
-                              <p className="text-[11px] text-slate-500">Status: {d.status}</p>
+                              <p className="text-xs font-bold text-slate-200">{d.medicine_name} ({d.dosage})</p>
+                              <p className="text-[11px] text-slate-400">Status: {d.status}</p>
                             </div>
                           </button>
                         ))}
@@ -340,12 +439,12 @@ export default function AppShell() {
                             key={`stock-${m.id}`}
                             type="button"
                             onClick={() => { setBellOpen(false); navigate('/medicines') }}
-                            className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start gap-2.5"
+                            className="w-full text-left px-4 py-3 hover:bg-slate-800/50 transition-colors flex items-start gap-2.5"
                           >
                             <span className="w-2 h-2 rounded-full bg-rose-500 mt-1.5 flex-shrink-0" />
                             <div>
-                              <p className="text-xs font-bold text-rose-700">Low Stock: {m.name}</p>
-                              <p className="text-[11px] text-slate-500">{m.stock_count} units remaining</p>
+                              <p className="text-xs font-bold text-rose-300">Low Stock: {m.name}</p>
+                              <p className="text-[11px] text-slate-400">{m.stock_count} units remaining</p>
                             </div>
                           </button>
                         ))}
@@ -360,11 +459,11 @@ export default function AppShell() {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-slate-100 transition-colors"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-slate-800 transition-colors"
               title="Open Profile"
             >
               <UserAvatar user={user} sizeClass="w-8 h-8" />
-              <span className="text-xs font-bold text-slate-700 hidden md:inline">{user?.name?.split(' ')[0]}</span>
+              <span className="text-xs font-bold text-slate-300 hidden md:inline">{user?.name?.split(' ')[0]}</span>
             </button>
           </div>
         </header>
@@ -401,11 +500,58 @@ export default function AppShell() {
             </>
           }
         >
-          <div className="py-2 text-slate-700 text-sm">
-            <p className="font-semibold text-base text-slate-900 mb-1">Are you sure you want to log out?</p>
-            <p className="text-xs text-slate-500">
+          <div className="py-2 text-slate-300 text-sm">
+            <p className="font-semibold text-base text-slate-100 mb-1">Are you sure you want to log out?</p>
+            <p className="text-xs text-slate-400">
               You will need to enter your email and password again to access your medication records.
             </p>
+          </div>
+        </Modal>
+      )}
+
+      {/* Global Audible Dose Reminder Alarm Modal */}
+      {alarmModalOpen && alarmDose && (
+        <Modal
+          title="Dose Reminder Alert!"
+          onClose={() => handleGlobalAlarmAction('snoozed', 'Dismissed from reminder alarm')}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => handleGlobalAlarmAction('snoozed', 'Snoozed from reminder alarm')}
+                disabled={alarmActionLoading}
+                className="btn-secondary"
+              >
+                Dismiss / Snooze
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGlobalAlarmAction('taken', 'Marked taken from reminder alarm')}
+                disabled={alarmActionLoading}
+                className="btn-primary"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon name="check" className="w-4 h-4" strokeWidth={2.5} /> Mark as Taken
+                </span>
+              </button>
+            </>
+          }
+        >
+          <div className="text-center py-4 space-y-3">
+            <div className="w-16 h-16 rounded-3xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto shadow-sm">
+              <Icon name="bell" className="w-8 h-8" strokeWidth={1.8} />
+            </div>
+            <div>
+              <h3 className="text-xl font-extrabold text-slate-100">
+                It&apos;s time to take your {alarmDose.medicine_name}!
+              </h3>
+              <p className="text-sm text-slate-400 mt-1 font-medium">
+                Dosage: <strong className="text-blue-300">{alarmDose.dosage}</strong> ({alarmDose.form || 'Tablet'})
+              </p>
+              {alarmDose.instructions && (
+                <p className="text-xs text-slate-500 mt-0.5">&ldquo;{alarmDose.instructions}&rdquo;</p>
+              )}
+            </div>
           </div>
         </Modal>
       )}

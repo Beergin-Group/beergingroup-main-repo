@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { compressAvatarFile } from '../utils/imageUtils'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
+import Icon from '../components/Icons'
 
 export default function Profile() {
   const { user, logout, updateProfile, changePassword, updateNotificationPrefs, notificationPrefs } = useAuth()
@@ -161,10 +162,10 @@ export default function Profile() {
               <img
                 src={displayAvatar}
                 alt={user?.name || 'Profile'}
-                className="w-28 h-28 rounded-full object-cover border-4 border-blue-100 shadow-md"
+                className="w-28 h-28 rounded-full object-cover border-4 border-blue-500/25 shadow-md"
               />
             ) : (
-              <div className="w-28 h-28 rounded-full bg-gradient-to-br from-blue-100 to-sky-200 border-4 border-white shadow-md flex items-center justify-center text-4xl font-extrabold text-blue-700">
+              <div className="w-28 h-28 rounded-full bg-gradient-to-br from-blue-500/30 to-sky-400/20 border-4 border-slate-800 shadow-md flex items-center justify-center text-4xl font-extrabold text-blue-300">
                 {user?.name ? user.name.trim()[0].toUpperCase() : 'U'}
               </div>
             )}
@@ -173,7 +174,7 @@ export default function Profile() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               title="Change profile photo"
-              className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-blue-600 text-white shadow-md hover:bg-blue-700 flex items-center justify-center border-2 border-white transition-transform hover:scale-105"
+              className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-blue-600 text-white shadow-md hover:bg-blue-500 flex items-center justify-center border-2 border-[#111a2c] transition-transform hover:scale-105"
               aria-label="Upload profile photo"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -183,11 +184,11 @@ export default function Profile() {
             </button>
           </div>
 
-          <h2 className="text-xl font-extrabold text-slate-900 mt-4">{user?.name}</h2>
-          <span className="inline-block mt-1.5 px-3 py-0.5 rounded-full text-xs font-bold capitalize bg-slate-100 text-slate-700">
+          <h2 className="text-xl font-extrabold text-slate-100 mt-4">{user?.name}</h2>
+          <span className="inline-block mt-1.5 px-3 py-0.5 rounded-full text-xs font-bold capitalize bg-slate-800 text-slate-300">
             {user?.role || 'Patient'}
           </span>
-          <p className="text-xs text-slate-500 mt-2">{user?.email}</p>
+          <p className="text-xs text-slate-400 mt-2">{user?.email}</p>
 
           <button
             type="button"
@@ -197,14 +198,16 @@ export default function Profile() {
             }}
             className="btn-primary w-full mt-6"
           >
-            ✎ Edit Profile
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="edit" className="w-4 h-4" /> Edit Profile
+            </span>
           </button>
         </div>
 
         {/* Right Tabbed Content Card */}
         <div className="lg:col-span-8 card p-0 overflow-hidden">
           {/* Tabs Bar */}
-          <div className="flex border-b border-slate-100 px-6 pt-3 gap-6 overflow-x-auto">
+          <div className="flex border-b border-slate-800/70 px-6 pt-3 gap-6 overflow-x-auto">
             {[
               { id: 'personal', label: 'Personal Information' },
               { id: 'account', label: 'Account Settings' },
@@ -216,8 +219,8 @@ export default function Profile() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`pb-3.5 text-sm font-bold border-b-2 transition-colors whitespace-nowrap ${
                   activeTab === tab.id
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-400'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 {tab.label}
@@ -230,16 +233,16 @@ export default function Profile() {
             {activeTab === 'personal' && (
               isEditing ? (
                 <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 rounded-xl px-4 py-3">
+                  <div className="flex items-center justify-between bg-blue-500/10 border border-blue-500/25 rounded-xl px-4 py-3">
                     <div className="text-xs">
-                      <p className="font-bold text-slate-800">Profile Photo</p>
-                      <p className="text-slate-500">Upload a square avatar or clear your current photo.</p>
+                      <p className="font-bold text-slate-200">Profile Photo</p>
+                      <p className="text-slate-400">Upload a square avatar or clear your current photo.</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-xs font-bold text-blue-600 hover:bg-blue-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#111A2C] border border-blue-500/30 text-xs font-bold text-blue-400 hover:bg-blue-500/10"
                       >
                         Choose Image
                       </button>
@@ -247,7 +250,7 @@ export default function Profile() {
                         <button
                           type="button"
                           onClick={() => setProfileForm(prev => ({ ...prev, avatar_url: null }))}
-                          className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                          className="px-3 py-1.5 rounded-lg bg-[#111A2C] border border-rose-500/30 text-xs font-bold text-rose-400 hover:bg-rose-500/10"
                         >
                           Remove
                         </button>
@@ -256,7 +259,7 @@ export default function Profile() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Full Name *</label>
+                    <label className="text-xs font-bold text-slate-300 block mb-1">Full Name *</label>
                     <input
                       type="text"
                       required
@@ -267,7 +270,7 @@ export default function Profile() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Email Address *</label>
+                    <label className="text-xs font-bold text-slate-300 block mb-1">Email Address *</label>
                     <input
                       type="email"
                       required
@@ -278,7 +281,7 @@ export default function Profile() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Contact Number</label>
+                    <label className="text-xs font-bold text-slate-300 block mb-1">Contact Number</label>
                     <input
                       type="tel"
                       value={profileForm.phone}
@@ -319,8 +322,8 @@ export default function Profile() {
                     { label: 'Member Since', value: user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A' },
                   ].map((row, idx) => (
                     <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                      <span className="sm:col-span-4 text-xs font-bold text-slate-600">{row.label}</span>
-                      <div className="sm:col-span-8 bg-slate-50 border border-slate-200/70 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800">
+                      <span className="sm:col-span-4 text-xs font-bold text-slate-500">{row.label}</span>
+                      <div className="sm:col-span-8 bg-slate-800/50 border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-200">
                         {row.value}
                       </div>
                     </div>
@@ -333,9 +336,9 @@ export default function Profile() {
             {activeTab === 'account' && (
               <div className="space-y-6">
                 <form onSubmit={handleChangePassword} className="space-y-4">
-                  <h3 className="text-sm font-extrabold text-slate-900">Change Password</h3>
+                  <h3 className="text-sm font-extrabold text-slate-100">Change Password</h3>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Current Password *</label>
+                    <label className="text-xs font-bold text-slate-300 block mb-1">Current Password *</label>
                     <input
                       type="password"
                       required
@@ -347,7 +350,7 @@ export default function Profile() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">New Password (8-15 chars) *</label>
+                      <label className="text-xs font-bold text-slate-300 block mb-1">New Password (8-15 chars) *</label>
                       <input
                         type="password"
                         required
@@ -360,7 +363,7 @@ export default function Profile() {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Confirm New Password *</label>
+                      <label className="text-xs font-bold text-slate-300 block mb-1">Confirm New Password *</label>
                       <input
                         type="password"
                         required
@@ -380,10 +383,10 @@ export default function Profile() {
                   </div>
                 </form>
 
-                <div className="pt-5 border-t border-slate-100 flex items-center justify-between gap-4">
+                <div className="pt-5 border-t border-slate-800/70 flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">Active Session Token</p>
-                    <p className="text-[11px] text-emerald-600 font-mono font-bold mt-0.5">Active JWT Bearer · User #{user?.id}</p>
+                    <p className="text-xs font-bold text-slate-200">Active Session Token</p>
+                    <p className="text-[11px] text-emerald-400 font-mono font-bold mt-0.5">Active JWT Bearer · User #{user?.id}</p>
                   </div>
                   <button type="button" onClick={() => setShowLogoutModal(true)} className="btn-danger">
                     Log Out Now
@@ -395,49 +398,49 @@ export default function Profile() {
             {/* Tab 3: Notifications */}
             {activeTab === 'notifications' && (
               <form onSubmit={handleSavePrefs} className="space-y-4">
-                <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-4">
+                <div className="p-4 rounded-xl border border-slate-800 bg-slate-800/50 flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-bold text-slate-900">Continuous Audible Dose Alarm</p>
-                    <p className="text-xs text-slate-500">Loop alarm chime continuously until you tap Dismiss or Mark as Taken.</p>
+                    <p className="text-sm font-bold text-slate-100">Continuous Audible Dose Alarm</p>
+                    <p className="text-xs text-slate-400">Loop alarm chime continuously until you tap Dismiss or Mark as Taken.</p>
                   </div>
                   <input
                     type="checkbox"
                     checked={Boolean(prefsForm.alarm_sound)}
                     onChange={e => setPrefsForm({ ...prefsForm, alarm_sound: e.target.checked })}
-                    className="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    className="w-5 h-5 rounded text-blue-400 focus:ring-blue-500 cursor-pointer"
                   />
                 </div>
 
-                <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-4">
+                <div className="p-4 rounded-xl border border-slate-800 bg-slate-800/50 flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-bold text-slate-900">Low Stock Inventory Alerts</p>
-                    <p className="text-xs text-slate-500">Show low stock badges in the top notification bell popover.</p>
+                    <p className="text-sm font-bold text-slate-100">Low Stock Inventory Alerts</p>
+                    <p className="text-xs text-slate-400">Show low stock badges in the top notification bell popover.</p>
                   </div>
                   <input
                     type="checkbox"
                     checked={Boolean(prefsForm.low_stock_alerts)}
                     onChange={e => setPrefsForm({ ...prefsForm, low_stock_alerts: e.target.checked })}
-                    className="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    className="w-5 h-5 rounded text-blue-400 focus:ring-blue-500 cursor-pointer"
                   />
                 </div>
 
-                <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-4">
+                <div className="p-4 rounded-xl border border-slate-800 bg-slate-800/50 flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-bold text-slate-900">In-App Reminder Banners</p>
-                    <p className="text-xs text-slate-500">Display toast confirmation and alarm notification banners.</p>
+                    <p className="text-sm font-bold text-slate-100">In-App Reminder Banners</p>
+                    <p className="text-xs text-slate-400">Display toast confirmation and alarm notification banners.</p>
                   </div>
                   <input
                     type="checkbox"
                     checked={Boolean(prefsForm.browser_notifications)}
                     onChange={e => setPrefsForm({ ...prefsForm, browser_notifications: e.target.checked })}
-                    className="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    className="w-5 h-5 rounded text-blue-400 focus:ring-blue-500 cursor-pointer"
                   />
                 </div>
 
-                <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-4 rounded-xl border border-slate-800 bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-bold text-slate-900">Reminder Lead Time</p>
-                    <p className="text-xs text-slate-500">Choose how early you want reminders highlighted.</p>
+                    <p className="text-sm font-bold text-slate-100">Reminder Lead Time</p>
+                    <p className="text-xs text-slate-400">Choose how early you want reminders highlighted.</p>
                   </div>
                   <select
                     value={prefsForm.reminder_lead_minutes ?? 0}
@@ -477,9 +480,9 @@ export default function Profile() {
             </>
           }
         >
-          <div className="py-2 text-slate-700 text-sm">
-            <p className="font-semibold text-base text-slate-900 mb-1">Are you sure you want to log out?</p>
-            <p className="text-xs text-slate-500">
+          <div className="py-2 text-slate-300 text-sm">
+            <p className="font-semibold text-base text-slate-100 mb-1">Are you sure you want to log out?</p>
+            <p className="text-xs text-slate-400">
               You will need to sign in again to access your medication records and schedules.
             </p>
           </div>

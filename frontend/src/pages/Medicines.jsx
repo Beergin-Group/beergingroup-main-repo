@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader'
 import StatusBadge from '../components/StatusBadge'
 import Spinner from '../components/Spinner'
 import Modal from '../components/Modal'
+import Icon from '../components/Icons'
 
 export default function Medicines() {
   const { activeDependentId } = useAuth()
@@ -21,6 +22,7 @@ export default function Medicines() {
   const [deleteMed, setDeleteMed] = useState(null)
   const [refillMed, setRefillMed] = useState(null)
   const [refillAmount, setRefillAmount] = useState(30)
+  const [confirmSave, setConfirmSave] = useState(null)
   const [formData, setFormData] = useState({
     name: '',
     dosage: '',
@@ -94,8 +96,17 @@ export default function Medicines() {
     setModalOpen(true)
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault()
+
+    if (!formData.name || !formData.name.trim()) {
+      toast.warning('Medicine name is required.')
+      return
+    }
+    if (!formData.dosage || !formData.dosage.trim()) {
+      toast.warning('Dosage is required.')
+      return
+    }
 
     if (!editingMed) {
       const isDuplicate = medicines.some(
@@ -112,24 +123,34 @@ export default function Medicines() {
       }
     }
 
-    try {
-      const payload = {
-        ...formData,
-        instructions: formData.is_prn && !formData.instructions.toLowerCase().includes('as-needed')
-          ? `${formData.instructions ? formData.instructions + ' • ' : ''}Taken as-needed (PRN)`
-          : formData.instructions
-      }
+    const payload = {
+      ...formData,
+      instructions: formData.is_prn && !formData.instructions.toLowerCase().includes('as-needed')
+        ? `${formData.instructions ? formData.instructions + ' • ' : ''}Taken as-needed (PRN)`
+        : formData.instructions
+    }
 
-      if (editingMed) {
-        await api.put(`/medicines/${editingMed.id}`, payload)
-        toast.success(`Updated ${formData.name} successfully!`)
+    setConfirmSave({
+      mode: editingMed ? 'edit' : 'create',
+      id: editingMed?.id,
+      payload
+    })
+  }
+
+  const executeConfirmedSave = async () => {
+    if (!confirmSave) return
+    try {
+      if (confirmSave.mode === 'edit') {
+        await api.put(`/medicines/${confirmSave.id}`, confirmSave.payload)
+        toast.success(`Updated ${confirmSave.payload.name} successfully!`)
       } else {
         await api.post('/medicines', {
-          ...payload,
+          ...confirmSave.payload,
           dependent_id: activeDependentId
         })
-        toast.success(`Added ${formData.name} to catalog!`)
+        toast.success(`Added ${confirmSave.payload.name} to catalog!`)
       }
+      setConfirmSave(null)
       setModalOpen(false)
       loadMedicines()
     } catch (err) {
@@ -185,7 +206,7 @@ export default function Medicines() {
             <select
               value={formFilter}
               onChange={e => setFormFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="rounded-xl border border-slate-800 bg-[#111A2C] px-3 py-2.5 text-xs font-semibold text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
               <option value="all">All Types</option>
               <option value="tablet">Tablet</option>
@@ -208,7 +229,7 @@ export default function Medicines() {
       <div className="card p-3.5">
         <div className="relative">
           <svg
-            className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -228,9 +249,9 @@ export default function Medicines() {
       {loading ? (
         <Spinner label="Loading medicines..." />
       ) : filtered.length === 0 ? (
-        <div className="card p-12 text-center text-slate-400">
-          <span className="text-3xl block mb-2">💊</span>
-          <p className="text-base font-semibold text-slate-600">No medicines found</p>
+        <div className="card p-12 text-center text-slate-500">
+          <Icon name="pill" className="w-8 h-8 text-slate-500 block mx-auto mb-2" />
+          <p className="text-base font-semibold text-slate-500">No medicines found</p>
           <p className="text-xs mt-1">Add your prescriptions to start tracking your medication.</p>
         </div>
       ) : (
@@ -244,24 +265,24 @@ export default function Medicines() {
               return (
                 <div
                   key={`card-${med.id}`}
-                  className="card p-5 border border-slate-200/70 hover:shadow-md transition-all flex items-center gap-4"
+                  className="card p-5 border border-slate-800 hover:shadow-md transition-all flex items-center gap-4"
                 >
                   <div
-                    className="w-14 h-14 rounded-2xl flex items-center justify-center text-white text-2xl shadow-sm flex-shrink-0"
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-sm flex-shrink-0"
                     style={{ backgroundColor: med.color || '#2563EB' }}
                   >
-                    💊
+                    <Icon name="pill" className="w-7 h-7" strokeWidth={1.8} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-extrabold text-slate-900 text-base truncate">{med.name}</h3>
+                      <h3 className="font-extrabold text-slate-100 text-base truncate">{med.name}</h3>
                       {isPrn && (
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
+                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300">
                           PRN
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 capitalize font-medium mt-0.5">
+                    <p className="text-xs text-slate-400 capitalize font-medium mt-0.5">
                       {med.dosage} • {med.form || 'Tablet'}
                     </p>
                     <div className="mt-2">
@@ -280,7 +301,7 @@ export default function Medicines() {
           <div className="card p-0 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                <thead className="bg-slate-800/50 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800/70">
                   <tr>
                     <th className="px-6 py-3.5">Medicine Name</th>
                     <th className="px-6 py-3.5">Dosage</th>
@@ -291,33 +312,33 @@ export default function Medicines() {
                     <th className="px-6 py-3.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-800">
                   {filtered.map(med => {
                     const isLowStock = med.stock_count <= med.low_stock_threshold
                     const isPrn = med.instructions?.toLowerCase().includes('as-needed') || med.instructions?.toLowerCase().includes('prn')
 
                     return (
-                      <tr key={med.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={med.id} className="hover:bg-slate-800/50 transition-colors">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-2.5">
                             <span
                               className="w-3 h-3 rounded-full flex-shrink-0"
                               style={{ backgroundColor: med.color || '#2563EB' }}
                             />
-                            <span className="font-bold text-slate-900">{med.name}</span>
+                            <span className="font-bold text-slate-100">{med.name}</span>
                             {isPrn && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300">
                                 PRN
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-slate-700 font-medium">{med.dosage}</td>
-                        <td className="px-6 py-4 text-slate-600 capitalize">{med.form || 'Tablet'}</td>
-                        <td className="px-6 py-4 text-xs text-slate-500 max-w-xs truncate">
+                        <td className="px-6 py-4 text-slate-300 font-medium">{med.dosage}</td>
+                        <td className="px-6 py-4 text-slate-500 capitalize">{med.form || 'Tablet'}</td>
+                        <td className="px-6 py-4 text-xs text-slate-400 max-w-xs truncate">
                           {med.instructions || 'As directed'}
                         </td>
-                        <td className="px-6 py-4 font-mono font-bold text-slate-800">{med.stock_count}</td>
+                        <td className="px-6 py-4 font-mono font-bold text-slate-200">{med.stock_count}</td>
                         <td className="px-6 py-4">
                           <StatusBadge
                             status={isLowStock ? 'low_stock' : 'active'}
@@ -329,7 +350,7 @@ export default function Medicines() {
                             <button
                               type="button"
                               onClick={() => { setRefillMed(med); setRefillAmount(30) }}
-                              className="px-2.5 py-1 text-xs font-bold text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
+                              className="px-2.5 py-1 text-xs font-bold text-blue-300 bg-blue-500/10 rounded-lg hover:bg-blue-500/15 transition-colors"
                               title="Refill stock"
                             >
                               + Refill
@@ -337,7 +358,7 @@ export default function Medicines() {
                             <button
                               type="button"
                               onClick={() => openEditModal(med)}
-                              className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"
+                              className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500/10 transition-colors"
                               title="Edit medicine"
                               aria-label={`Edit ${med.name}`}
                             >
@@ -348,7 +369,7 @@ export default function Medicines() {
                             <button
                               type="button"
                               onClick={() => setDeleteMed(med)}
-                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                              className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-colors"
                               title="Delete medicine"
                               aria-label={`Delete ${med.name}`}
                             >
@@ -386,7 +407,7 @@ export default function Medicines() {
         >
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Medicine Name *</label>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Medicine Name *</label>
               <input
                 type="text"
                 required
@@ -399,7 +420,7 @@ export default function Medicines() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Dosage *</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">Dosage *</label>
                 <input
                   type="text"
                   required
@@ -410,7 +431,7 @@ export default function Medicines() {
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Form</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">Form</label>
                 <select
                   value={formData.form}
                   onChange={e => setFormData({ ...formData, form: e.target.value })}
@@ -429,7 +450,7 @@ export default function Medicines() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Instructions / Meal Relation</label>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Instructions / Meal Relation</label>
               <input
                 type="text"
                 value={formData.instructions}
@@ -439,17 +460,17 @@ export default function Medicines() {
               />
             </div>
 
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3">
+            <div className="p-3 bg-slate-800/50 border border-slate-800 rounded-xl flex items-start gap-3">
               <input
                 type="checkbox"
                 id="is_prn_checkbox"
                 checked={formData.is_prn}
                 onChange={e => setFormData({ ...formData, is_prn: e.target.checked })}
-                className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                className="mt-0.5 rounded text-blue-400 focus:ring-blue-500 w-4 h-4 cursor-pointer"
               />
-              <label htmlFor="is_prn_checkbox" className="text-xs text-slate-700 cursor-pointer">
-                <span className="font-bold text-slate-900 block">As-Needed Medication (PRN)</span>
-                <span className="text-slate-500">
+              <label htmlFor="is_prn_checkbox" className="text-xs text-slate-300 cursor-pointer">
+                <span className="font-bold text-slate-100 block">As-Needed Medication (PRN)</span>
+                <span className="text-slate-400">
                   Allow taking this medication as needed without mandatory reminder schedules.
                 </span>
               </label>
@@ -457,7 +478,7 @@ export default function Medicines() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Initial Stock Count</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">Initial Stock Count</label>
                 <input
                   type="number"
                   min="0"
@@ -467,7 +488,7 @@ export default function Medicines() {
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Low Stock Alert Threshold</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">Low Stock Alert Threshold</label>
                 <input
                   type="number"
                   min="1"
@@ -479,15 +500,15 @@ export default function Medicines() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Tag Color</label>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Tag Color</label>
               <div className="flex items-center gap-3">
                 <input
                   type="color"
                   value={formData.color}
                   onChange={e => setFormData({ ...formData, color: e.target.value })}
-                  className="w-10 h-10 rounded-lg cursor-pointer border border-slate-200"
+                  className="w-10 h-10 rounded-lg cursor-pointer border border-slate-800"
                 />
-                <span className="text-xs font-mono text-slate-600">{formData.color}</span>
+                <span className="text-xs font-mono text-slate-500">{formData.color}</span>
               </div>
             </div>
           </form>
@@ -511,11 +532,11 @@ export default function Medicines() {
           }
         >
           <div className="space-y-4">
-            <p className="text-sm text-slate-600">
-              Current stock: <strong className="font-bold text-slate-900">{refillMed.stock_count} units</strong>
+            <p className="text-sm text-slate-500">
+              Current stock: <strong className="font-bold text-slate-100">{refillMed.stock_count} units</strong>
             </p>
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Units to Add</label>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Units to Add</label>
               <input
                 type="number"
                 min="1"
@@ -544,9 +565,32 @@ export default function Medicines() {
             </>
           }
         >
-          <p className="text-sm text-slate-600">
-            Are you sure you want to delete <strong className="text-slate-900">{deleteMed.name}</strong>?
+          <p className="text-sm text-slate-500">
+            Are you sure you want to delete <strong className="text-slate-100">{deleteMed.name}</strong>?
             This will also delete associated routines and history logs.
+          </p>
+        </Modal>
+      )}
+
+      {/* Save Confirmation Modal */}
+      {confirmSave && (
+        <Modal
+          title={confirmSave.mode === 'create' ? 'Confirm New Medicine' : 'Confirm Medicine Changes'}
+          onClose={() => setConfirmSave(null)}
+          footer={
+            <>
+              <button type="button" onClick={() => setConfirmSave(null)} className="btn-secondary">
+                Cancel
+              </button>
+              <button type="button" onClick={executeConfirmedSave} className="btn-primary">
+                Confirm Save
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-300">
+            Are you sure you want to {confirmSave.mode === 'create' ? 'add' : 'update'}{' '}
+            <strong className="text-slate-100">{confirmSave.payload.name}</strong> ({confirmSave.payload.dosage})?
           </p>
         </Modal>
       )}
