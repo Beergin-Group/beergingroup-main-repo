@@ -1,5 +1,6 @@
 const Schedule = require('../models/Schedule');
 const Medicine = require('../models/Medicine');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 const TIME_24H_REGEX = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
@@ -57,13 +58,25 @@ exports.create = async (req, res) => {
   try {
     const { medicine_id, frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, dependent_id } = req.body;
     const medId = parsePositiveInt(medicine_id);
-    if (!medId || !dose_times || !Array.isArray(dose_times) || !dose_times.length) {
-      return res.status(400).json({ success: false, message: 'Valid medicine ID and at least one dose time are required.' });
+    if (!medId) {
+      return res.status(400).json({ success: false, message: 'Valid medicine ID is required.' });
     }
 
-    const normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
-    if (!normalizedTimes) {
-      return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+    const isPRN = frequency_type === 'as_needed';
+    let normalizedTimes = [];
+    if (!isPRN) {
+      if (!dose_times || !Array.isArray(dose_times) || !dose_times.length) {
+        return res.status(400).json({ success: false, message: 'At least one dose time is required for fixed schedules.' });
+      }
+      normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
+      if (!normalizedTimes) {
+        return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+      }
+    } else if (Array.isArray(dose_times) && dose_times.length > 0) {
+      normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
+      if (!normalizedTimes) {
+        return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+      }
     }
 
     if (!isValidDateStr(start_date) || !isValidDateStr(end_date)) {
@@ -78,15 +91,37 @@ exports.create = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Referenced medicine not found.' });
     }
 
+    const cleanDoseTimes = normalizedTimes;
+    const startDateVal = start_date || getLocalDateString();
+    if (end_date && end_date < startDateVal) {
+      return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
+    }
+    const depId = dependent_id ? parseInt(dependent_id, 10) : (medicine.dependent_id || null);
+
+    // Guard against duplicate schedule
+    const duplicate = await Schedule.findDuplicate(req.user.id, depId, {
+      medicine_id: medId,
+      frequency_type: frequency_type || 'daily',
+      start_date: startDateVal,
+      dose_times: cleanDoseTimes
+    });
+
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: 'A duplicate schedule slot already exists for this medicine, date, and dose times.'
+      });
+    }
+
     const newSchedule = await Schedule.create({
       medicine_id: medId,
       user_id: req.user.id,
-      dependent_id: dependent_id ? parseInt(dependent_id, 10) : null,
+      dependent_id: depId,
       frequency_type: frequency_type || 'daily',
       frequency_value: frequency_value || '1',
-      dose_times: normalizedTimes,
+      dose_times: cleanDoseTimes,
       meal_timing: meal_timing || 'no_food_relation',
-      start_date: start_date || new Date().toISOString().split('T')[0],
+      start_date: startDateVal,
       end_date: end_date || null,
       is_active: true
     });
@@ -94,6 +129,9 @@ exports.create = async (req, res) => {
     return res.status(201).json({ success: true, message: 'Schedule created successfully.', data: newSchedule });
   } catch (err) {
     console.error('Create schedule error:', err);
+    if (err.code === '23505' || err.message?.includes('already exists')) {
+      return res.status(409).json({ success: false, message: 'A duplicate schedule slot already exists.' });
+    }
     return res.status(500).json({ success: false, message: 'Failed to create schedule.' });
   }
 };
@@ -109,22 +147,62 @@ exports.update = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Schedule not found.' });
     }
 
-    if (req.body.dose_times !== undefined) {
-      const normalizedTimes = validateAndNormalizeDoseTimes(req.body.dose_times);
-      if (!normalizedTimes || !normalizedTimes.length) {
-        return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
-      }
-      req.body.dose_times = normalizedTimes;
-    }
+    const { frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, is_active } = req.body;
 
-    if (!isValidDateStr(req.body.start_date) || !isValidDateStr(req.body.end_date)) {
+    if (!isValidDateStr(start_date) || !isValidDateStr(end_date)) {
       return res.status(400).json({ success: false, message: 'Invalid date format. Expected YYYY-MM-DD.' });
     }
 
-    const updated = await Schedule.update(id, req.user.id, req.body);
-    return res.json({ success: true, message: 'Schedule updated successfully.', data: updated });
+    const checkFreq = frequency_type || existing.frequency_type;
+    let checkTimes = existing.dose_times;
+    if (dose_times !== undefined) {
+      if (checkFreq === 'as_needed' && Array.isArray(dose_times) && dose_times.length === 0) {
+        checkTimes = [];
+      } else {
+        const normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
+        if (!normalizedTimes || !normalizedTimes.length) {
+          return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+        }
+        checkTimes = normalizedTimes;
+      }
+    }
+
+    const checkStartDate = start_date || existing.start_date;
+    const checkEndDate = end_date !== undefined ? end_date : existing.end_date;
+    if (checkEndDate && checkEndDate < checkStartDate) {
+      return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
+    }
+
+    const duplicate = await Schedule.findDuplicate(req.user.id, existing.dependent_id, {
+      medicine_id: existing.medicine_id,
+      frequency_type: checkFreq,
+      start_date: checkStartDate,
+      dose_times: checkTimes
+    }, id);
+
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: 'Another schedule with identical medicine, date, and dose times already exists.'
+      });
+    }
+
+    const updated = await Schedule.update(id, req.user.id, {
+      frequency_type: checkFreq,
+      frequency_value: frequency_value !== undefined ? frequency_value : existing.frequency_value,
+      dose_times: checkTimes,
+      meal_timing: meal_timing !== undefined ? meal_timing : existing.meal_timing,
+      start_date: checkStartDate,
+      end_date: end_date !== undefined ? end_date : existing.end_date,
+      is_active: is_active !== undefined ? is_active : existing.is_active
+    });
+
+    return res.status(200).json({ success: true, message: 'Schedule updated successfully.', data: updated });
   } catch (err) {
     console.error('Update schedule error:', err);
+    if (err.code === '23505' || err.message?.includes('already exists')) {
+      return res.status(409).json({ success: false, message: 'A duplicate schedule slot already exists.' });
+    }
     return res.status(500).json({ success: false, message: 'Failed to update schedule.' });
   }
 };

@@ -1,0 +1,292 @@
+{
+  "info": {
+    "name": "MediRemind+ 10 API Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "medicineId",
+      "value": "1"
+    },
+    {
+      "key": "logId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register Test User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const res = pm.response.json();",
+              "if (res.token) {",
+              "  pm.collectionVariables.set('token', res.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Tester\",\n  \"email\": \"postmantest@mediremind.com\",\n  \"password\": \"password123\",\n  \"role\": \"caregiver\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "2. Login (Get Token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const res = pm.response.json();",
+              "if (res.token) {",
+              "  pm.collectionVariables.set('token', res.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"postmantest@mediremind.com\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "3. Create Medicine",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const res = pm.response.json();",
+              "if (res.data && res.data.id) {",
+              "  pm.collectionVariables.set('medicineId', res.data.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Paracetamol\",\n  \"dosage\": \"500mg\",\n  \"form\": \"tablet\",\n  \"stock_count\": 30,\n  \"low_stock_threshold\": 5\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/medicines",
+          "host": ["{{baseUrl}}"],
+          "path": ["medicines"]
+        }
+      }
+    },
+    {
+      "name": "4. Get All Medicines",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/medicines",
+          "host": ["{{baseUrl}}"],
+          "path": ["medicines"]
+        }
+      }
+    },
+    {
+      "name": "5. Test End Date < Start Date (Expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"medicine_id\": {{medicineId}},\n  \"frequency_type\": \"daily\",\n  \"dose_times\": [\"08:00\"],\n  \"start_date\": \"2026-12-10\",\n  \"end_date\": \"2026-12-05\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/schedules",
+          "host": ["{{baseUrl}}"],
+          "path": ["schedules"]
+        }
+      }
+    },
+    {
+      "name": "6. Create PRN (as_needed) Schedule",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"medicine_id\": {{medicineId}},\n  \"frequency_type\": \"as_needed\",\n  \"dose_times\": [],\n  \"start_date\": \"2026-12-06\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/schedules",
+          "host": ["{{baseUrl}}"],
+          "path": ["schedules"]
+        }
+      }
+    },
+    {
+      "name": "7. Get Today's Doses (Verify PRN)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dose-logs/today",
+          "host": ["{{baseUrl}}"],
+          "path": ["dose-logs", "today"]
+        }
+      }
+    },
+    {
+      "name": "8. Record Dose as Taken",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const res = pm.response.json();",
+              "if (res.data && res.data.id) {",
+              "  pm.collectionVariables.set('logId', res.data.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"medicine_id\": {{medicineId}},\n  \"scheduled_time\": \"2026-12-06T08:00:00.000Z\",\n  \"status\": \"taken\",\n  \"notes\": \"Tested from Postman\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/dose-logs",
+          "host": ["{{baseUrl}}"],
+          "path": ["dose-logs"]
+        }
+      }
+    },
+    {
+      "name": "9. Get Dose History",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dose-logs/history",
+          "host": ["{{baseUrl}}"],
+          "path": ["dose-logs", "history"]
+        }
+      }
+    },
+    {
+      "name": "10. Soft Delete Dose Log",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dose-logs/{{logId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["dose-logs", "{{logId}}"]
+        }
+      }
+    }
+  ]
+}

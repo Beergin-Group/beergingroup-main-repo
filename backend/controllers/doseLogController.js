@@ -1,6 +1,7 @@
 const DoseLog = require('../models/DoseLog');
 const Schedule = require('../models/Schedule');
 const Medicine = require('../models/Medicine');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 function isScheduleActiveOnDate(schedule, targetDateStr) {
   if (!schedule.is_active) return false;
@@ -24,13 +25,21 @@ function isScheduleActiveOnDate(schedule, targetDateStr) {
     }
   }
 
+  if (schedule.frequency_type === 'weekly') {
+    const startDay = startDate.getDay();
+    const targetDay = targetDate.getDay();
+    if (startDay !== targetDay) {
+      return false;
+    }
+  }
+
   return true;
 }
 
 exports.getToday = async (req, res) => {
   try {
     const dependentId = req.query.dependent_id ? parseInt(req.query.dependent_id, 10) : null;
-    const targetDateStr = req.query.date || new Date().toISOString().split('T')[0];
+    const targetDateStr = req.query.date || getLocalDateString();
 
     const schedules = await Schedule.findByUser(req.user.id, dependentId);
     const existingLogs = await DoseLog.findToday(req.user.id, targetDateStr, dependentId);
@@ -41,7 +50,8 @@ exports.getToday = async (req, res) => {
     for (const sched of schedules) {
       if (!isScheduleActiveOnDate(sched, targetDateStr)) continue;
 
-      const doseTimes = Array.isArray(sched.dose_times) ? sched.dose_times : JSON.parse(sched.dose_times || '[]');
+      const parsedTimes = Array.isArray(sched.dose_times) ? sched.dose_times : JSON.parse(sched.dose_times || '[]');
+      const doseTimes = (sched.frequency_type === 'as_needed' && parsedTimes.length === 0) ? ['08:00'] : parsedTimes;
       for (const timeStr of doseTimes) {
         const scheduledTimeIso = new Date(`${targetDateStr}T${timeStr}:00.000Z`).toISOString();
         
@@ -153,19 +163,40 @@ exports.record = async (req, res) => {
     const effectiveLoggedAt = logged_at || recorded_at || new Date().toISOString();
     const effectiveNotes = notes || skip_reason || '';
 
-    const { log, stock_count } = await DoseLog.recordDose(
-      {
-        schedule_id: schedule_id ? parseInt(schedule_id, 10) : null,
-        medicine_id: parseInt(medicine_id, 10),
-        user_id: req.user.id,
-        dependent_id: dependent_id ? parseInt(dependent_id, 10) : null,
-        scheduled_time,
-        status: normStatus,
-        recorded_at: effectiveLoggedAt,
-        notes: effectiveNotes
-      },
-      (pgClient) => Medicine.decrementStock(medicine.id, 1, pgClient)
-    );
+    let result;
+    try {
+      result = await DoseLog.recordDose(
+        {
+          schedule_id: schedule_id ? parseInt(schedule_id, 10) : null,
+          medicine_id: medId,
+          user_id: req.user.id,
+          dependent_id: dependent_id ? parseInt(dependent_id, 10) : null,
+          scheduled_time,
+          status: normStatus,
+          recorded_at: effectiveLoggedAt,
+          notes: effectiveNotes
+        },
+        (pgClient) => Medicine.decrementStock(medicine.id, 1, pgClient)
+      );
+    } catch (guardErr) {
+      if (guardErr.code === 'STATUS_LOCKED' || guardErr.message?.includes('Status guard')) {
+        return res.status(400).json({
+          success: false,
+          message: 'Status guard locked: This dose has already been marked as skipped and cannot be changed to taken.'
+        });
+      }
+      if (guardErr.code === 'EARLY_DOSE_GUARD' || guardErr.message?.includes('EARLY_DOSE_GUARD')) {
+        return res.status(400).json({
+          success: false,
+          message: 'Dose cannot be marked as taken earlier than its scheduled time window.'
+        });
+      }
+      throw guardErr;
+    }
+
+    const { log, stock_count } = result;
+    const saved = { ...log };
+    delete saved.previous_status;
 
     const updatedStockCount = stock_count !== null && stock_count !== undefined
       ? stock_count
@@ -176,7 +207,7 @@ exports.record = async (req, res) => {
       message: `Dose recorded as ${normStatus}.`,
       stock_count: updatedStockCount,
       data: {
-        ...log,
+        ...saved,
         status: normStatus.toUpperCase(),
         logged_at: effectiveLoggedAt,
         stock_count: updatedStockCount
@@ -191,17 +222,35 @@ exports.record = async (req, res) => {
 exports.getHistory = async (req, res) => {
   try {
     const dependentId = req.query.dependent_id ? parseInt(req.query.dependent_id, 10) : null;
-    const { start_date, end_date } = req.query;
+    const { start_date, end_date, status } = req.query;
 
     const history = await DoseLog.getHistory(req.user.id, {
       startDate: start_date,
       endDate: end_date,
-      dependentId
+      dependentId,
+      status: status || null
     });
 
     return res.json({ success: true, count: history.length, data: history });
   } catch (err) {
     console.error('Get dose history error:', err);
     return res.status(500).json({ success: false, message: 'Failed to retrieve dose history.' });
+  }
+};
+
+exports.remove = async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid log ID.' });
+    }
+    const deleted = await DoseLog.softDelete(id, req.user.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Dose log not found.' });
+    }
+    return res.json({ success: true, message: 'Dose log soft-deleted successfully.', data: deleted });
+  } catch (err) {
+    console.error('Soft delete dose log error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to delete dose log.' });
   }
 };

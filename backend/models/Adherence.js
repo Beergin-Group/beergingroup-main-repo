@@ -1,10 +1,11 @@
 const Medicine = require('./Medicine');
 const DoseLog = require('./DoseLog');
+const { getLocalDateString } = require('../utils/dateUtils');
 
 const Adherence = {
   async getSummary(userId, dependentId = null) {
     const medicines = await Medicine.findByUser(userId, dependentId);
-    const logs = await DoseLog.getHistory(userId, { dependentId });
+    const logs = await DoseLog.getHistory(userId, { dependentId, limit: 0 });
 
     const totalLogs = logs.length;
     const takenLogs = logs.filter(l => l.status === 'taken');
@@ -18,26 +19,29 @@ const Adherence = {
     for (const log of logs) {
       const day = new Date(log.scheduled_time).toISOString().split('T')[0];
       if (!daysMap[day]) {
-        daysMap[day] = { total: 0, taken: 0, skipped: 0 };
+        daysMap[day] = { total: 0, taken: 0, skipped: 0, pending: 0 };
       }
       daysMap[day].total++;
       if (log.status === 'taken') daysMap[day].taken++;
       if (log.status === 'skipped') daysMap[day].skipped++;
+      if (log.status === 'pending') daysMap[day].pending++;
     }
 
     const sortedDays = Object.keys(daysMap).sort().reverse();
     let currentStreak = 0;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
 
     for (const day of sortedDays) {
+      const dayData = daysMap[day];
+      const complete = dayData.total > 0
+        && dayData.taken === dayData.total
+        && dayData.skipped === 0
+        && dayData.pending === 0;
       if (day === todayStr) {
-        if (daysMap[day].skipped === 0 && daysMap[day].taken > 0) {
-          currentStreak++;
-        }
+        if (complete) currentStreak++;
         continue;
       }
-      const dayData = daysMap[day];
-      if (dayData.total > 0 && dayData.taken === dayData.total) {
+      if (complete) {
         currentStreak++;
       } else {
         break;
@@ -98,13 +102,13 @@ const Adherence = {
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
-      days.push(d.toISOString().split('T')[0]);
+      days.push(getLocalDateString(d));
     }
 
     const startDate = `${days[0]}T00:00:00.000Z`;
     const endDate = `${days[days.length - 1]}T23:59:59.999Z`;
 
-    const logs = await DoseLog.getHistory(userId, { startDate, endDate, dependentId });
+    const logs = await DoseLog.getHistory(userId, { startDate, endDate, dependentId, limit: 0 });
 
     return days.map(dateStr => {
       const dayLogs = logs.filter(l => new Date(l.scheduled_time).toISOString().split('T')[0] === dateStr);
