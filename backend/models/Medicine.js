@@ -153,9 +153,10 @@ const Medicine = {
     return store.medicines[idx];
   },
 
-  async decrementStock(id, count = 1) {
+  async decrementStock(id, count = 1, pgClient = null) {
     if (db.getDriver() === 'postgres') {
-      const res = await db.getPgPool().query(
+      const executor = pgClient || db.getPgPool();
+      const res = await executor.query(
         'UPDATE mediremind.medicines SET stock_count = GREATEST(0, stock_count - $1) WHERE id = $2 RETURNING *',
         [count, id]
       );

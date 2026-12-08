@@ -40,6 +40,15 @@ function persistStore() {
   }
 }
 
+function fallbackToJson(reason) {
+  if (activeDriver !== 'json') {
+    console.warn(`[Database] Switching to JSON fallback driver (${reason}).`);
+  }
+  activeDriver = 'json';
+  loadStoreFromFile();
+  return true;
+}
+
 async function tryConnectPostgres() {
   if (config.dbType === 'file') {
     return false;
@@ -55,6 +64,11 @@ async function tryConnectPostgres() {
       database: config.pg.database,
       options: `-c search_path=${pgSchema}`,
       connectionTimeoutMillis: 2500
+    });
+
+    testPool.on('error', (err) => {
+      console.error('[Database] Unexpected PostgreSQL pool error:', err.message);
+      fallbackToJson(`pool error: ${err.message}`);
     });
 
     await testPool.query('SELECT 1');
@@ -88,6 +102,7 @@ async function init() {
 
 const db = {
   init,
+  fallbackToJson,
   getDriver: () => activeDriver,
   getPgPool: () => pgPool,
   getStore: () => store,
@@ -98,7 +113,14 @@ const db = {
   persistStore,
   async query(text, params) {
     if (activeDriver === 'postgres' && pgPool) {
-      return await pgPool.query(text, params);
+      try {
+        return await pgPool.query(text, params);
+      } catch (err) {
+        if (['ECONNREFUSED', 'ENOTFOUND', '57P01', '57P02', '57P03'].includes(err.code)) {
+          fallbackToJson(err.message);
+        }
+        throw err;
+      }
     }
     throw new Error('Raw query not supported on file driver; use Model methods');
   }

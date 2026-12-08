@@ -207,6 +207,22 @@ const User = {
       return res.rows.map(sanitizeUser);
     }
     return db.getStore().users.map(sanitizeUser);
+  },
+
+  async delete(id) {
+    if (db.getDriver() === 'postgres') {
+      const res = await db.getPgPool().query('DELETE FROM mediremind.users WHERE id = $1 RETURNING id', [id]);
+      return res.rowCount > 0;
+    }
+    const store = db.getStore();
+    const lenBefore = store.users.length;
+    store.users = store.users.filter(u => Number(u.id) !== Number(id));
+    store.dependents = store.dependents.filter(d => Number(d.caregiver_id) !== Number(id));
+    store.medicines = store.medicines.filter(m => Number(m.user_id) !== Number(id));
+    store.schedules = store.schedules.filter(s => Number(s.user_id) !== Number(id));
+    store.dose_logs = store.dose_logs.filter(l => Number(l.user_id) !== Number(id));
+    db.persistStore();
+    return store.users.length < lenBefore;
   }
 };
 

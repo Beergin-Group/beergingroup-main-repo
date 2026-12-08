@@ -135,28 +135,49 @@ exports.getToday = async (req, res) => {
 
 exports.record = async (req, res) => {
   try {
-    const { schedule_id, medicine_id, scheduled_time, status, notes, dependent_id } = req.body;
+    const { schedule_id, medicine_id, scheduled_time, status, notes, skip_reason, logged_at, recorded_at, dependent_id } = req.body;
     if (!medicine_id || !scheduled_time || !status) {
       return res.status(400).json({ success: false, message: 'Medicine ID, scheduled time, and status are required.' });
     }
 
-    const medicine = await Medicine.findById(parseInt(medicine_id, 10));
+    const medId = Number(medicine_id);
+    if (!Number.isInteger(medId) || medId <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid medicine ID.' });
+    }
+
+    const parsedScheduledTime = new Date(scheduled_time);
+    if (Number.isNaN(parsedScheduledTime.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid scheduled_time timestamp.' });
+    }
+
+    const normStatus = status.toString().toLowerCase();
+    if (!['taken', 'skipped', 'snoozed', 'pending'].includes(normStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid dose status. Must be taken, skipped, snoozed, or pending.' });
+    }
+
+    const medicine = await Medicine.findById(medId);
     if (!medicine || Number(medicine.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ success: false, message: 'Medicine not found.' });
     }
 
-    let log;
+    const effectiveLoggedAt = logged_at || recorded_at || new Date().toISOString();
+    const effectiveNotes = notes || skip_reason || '';
+
+    let result;
     try {
-      log = await DoseLog.recordDose({
-        schedule_id: schedule_id ? parseInt(schedule_id, 10) : null,
-        medicine_id: parseInt(medicine_id, 10),
-        user_id: req.user.id,
-        dependent_id: dependent_id ? parseInt(dependent_id, 10) : null,
-        scheduled_time,
-        status,
-        recorded_at: new Date().toISOString(),
-        notes: notes || ''
-      });
+      result = await DoseLog.recordDose(
+        {
+          schedule_id: schedule_id ? parseInt(schedule_id, 10) : null,
+          medicine_id: medId,
+          user_id: req.user.id,
+          dependent_id: dependent_id ? parseInt(dependent_id, 10) : null,
+          scheduled_time,
+          status: normStatus,
+          recorded_at: effectiveLoggedAt,
+          notes: effectiveNotes
+        },
+        (pgClient) => Medicine.decrementStock(medicine.id, 1, pgClient)
+      );
     } catch (guardErr) {
       if (guardErr.code === 'STATUS_LOCKED' || guardErr.message?.includes('Status guard')) {
         return res.status(400).json({
@@ -173,20 +194,24 @@ exports.record = async (req, res) => {
       throw guardErr;
     }
 
-    const previousStatus = log.previous_status ?? null;
+    const { log, stock_count } = result;
     const saved = { ...log };
     delete saved.previous_status;
 
-    if (status === 'taken' && previousStatus !== 'taken') {
-      await Medicine.decrementStock(medicine.id, 1);
-    } else if (previousStatus === 'taken' && status !== 'taken') {
-      await Medicine.decrementStock(medicine.id, -1);
-    }
+    const updatedStockCount = stock_count !== null && stock_count !== undefined
+      ? stock_count
+      : medicine.stock_count;
 
     return res.status(201).json({
       success: true,
-      message: `Dose recorded as ${status}.`,
-      data: saved
+      message: `Dose recorded as ${normStatus}.`,
+      stock_count: updatedStockCount,
+      data: {
+        ...saved,
+        status: normStatus.toUpperCase(),
+        logged_at: effectiveLoggedAt,
+        stock_count: updatedStockCount
+      }
     });
   } catch (err) {
     console.error('Record dose error:', err);

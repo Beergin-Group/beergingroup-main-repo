@@ -246,9 +246,12 @@ const DoseLog = {
       .sort((a, b) => new Date(a.scheduled_time) - new Date(b.scheduled_time));
   },
 
-  async recordDose(data) {
+  async recordDose(data, onTakenDecrement = null) {
+    const normStatus = String(data.status || 'taken').toLowerCase();
+    const isTaken = normStatus === 'taken';
+
     // Time-window guard: if status is 'taken', cannot be marked excessively early (>30 mins before scheduled time)
-    if (data.status === 'taken') {
+    if (isTaken) {
       const scheduledTime = parseWallClockMs(data.scheduled_time);
       const now = Date.now();
       const earlyThresholdMs = 30 * 60 * 1000; // 30-minute early window
@@ -260,49 +263,89 @@ const DoseLog = {
     }
 
     if (db.getDriver() === 'postgres') {
-      const existing = await db.getPgPool().query(
-        `SELECT id, status, notes FROM mediremind.dose_logs
-         WHERE (schedule_id IS NOT DISTINCT FROM $1) AND medicine_id = $2 AND scheduled_time = $3`,
-        [data.schedule_id || null, data.medicine_id, data.scheduled_time]
-      );
+      const client = await db.getPgPool().connect();
+      try {
+        await client.query('BEGIN');
 
-      if (existing.rows.length > 0) {
-        const current = existing.rows[0];
-        // Status lock: if previously skipped and attempting taken without explicit reset
-        if (current.status === 'skipped' && data.status === 'taken') {
-          const notes = data.notes || '';
-          if (!notes.includes('[RESET]')) {
-            const err = new Error('STATUS_LOCKED: Doses marked as skipped are locked against accidental taken status.');
-            err.code = 'STATUS_LOCKED';
-            throw err;
+        const existing = await client.query(
+          `SELECT id, status, notes FROM mediremind.dose_logs
+           WHERE (schedule_id IS NOT DISTINCT FROM $1) AND medicine_id = $2 AND scheduled_time = $3`,
+          [data.schedule_id || null, data.medicine_id, data.scheduled_time]
+        );
+
+        const previousStatus = existing.rows.length > 0 ? existing.rows[0].status : null;
+        const wasAlreadyTaken = String(previousStatus || '').toLowerCase() === 'taken';
+        let logRow;
+
+        if (existing.rows.length > 0) {
+          const current = existing.rows[0];
+          // Status lock: if previously skipped and attempting taken without explicit reset
+          if (current.status === 'skipped' && isTaken) {
+            const notes = data.notes || '';
+            if (!notes.includes('[RESET]')) {
+              const err = new Error('STATUS_LOCKED: Doses marked as skipped are locked against accidental taken status.');
+              err.code = 'STATUS_LOCKED';
+              throw err;
+            }
           }
+
+          const notes = notesForRecord({ ...data, status: normStatus }, current.status, current.notes);
+          const updateRes = await client.query(
+            `UPDATE mediremind.dose_logs
+             SET status = $1, recorded_at = $2, notes = $3
+             WHERE id = $4 RETURNING *`,
+            [normStatus, data.recorded_at || new Date().toISOString(), notes, current.id]
+          );
+          logRow = updateRes.rows[0];
+        } else {
+          const res = await client.query(
+            `INSERT INTO mediremind.dose_logs (schedule_id, medicine_id, user_id, dependent_id, scheduled_time, status, recorded_at, notes)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+            [
+              data.schedule_id || null,
+              data.medicine_id,
+              data.user_id,
+              data.dependent_id || null,
+              data.scheduled_time,
+              normStatus,
+              data.recorded_at || new Date().toISOString(),
+              data.notes || ''
+            ]
+          );
+          logRow = res.rows[0];
         }
 
-        const notes = notesForRecord(data, current.status, current.notes);
-        const updateRes = await db.getPgPool().query(
-          `UPDATE mediremind.dose_logs
-           SET status = $1, recorded_at = $2, notes = $3
-           WHERE id = $4 RETURNING *`,
-          [data.status, data.recorded_at || new Date().toISOString(), notes, current.id]
-        );
-        return { ...updateRes.rows[0], previous_status: current.status };
-      }
+        let updatedStockCount = null;
+        if (isTaken && !wasAlreadyTaken) {
+          if (onTakenDecrement) {
+            const updatedMed = await onTakenDecrement(client);
+            updatedStockCount = updatedMed ? updatedMed.stock_count : null;
+          } else {
+            const medRes = await client.query(
+              'UPDATE mediremind.medicines SET stock_count = GREATEST(stock_count - 1, 0) WHERE id = $1 RETURNING stock_count',
+              [data.medicine_id]
+            );
+            updatedStockCount = medRes.rows[0] ? medRes.rows[0].stock_count : null;
+          }
+        } else if (wasAlreadyTaken && !isTaken) {
+          const medRes = await client.query(
+            'UPDATE mediremind.medicines SET stock_count = stock_count + 1 WHERE id = $1 RETURNING stock_count',
+            [data.medicine_id]
+          );
+          updatedStockCount = medRes.rows[0] ? medRes.rows[0].stock_count : null;
+        } else {
+          const medRes = await client.query('SELECT stock_count FROM mediremind.medicines WHERE id = $1', [data.medicine_id]);
+          updatedStockCount = medRes.rows[0] ? medRes.rows[0].stock_count : null;
+        }
 
-      const res = await db.getPgPool().query(
-        `INSERT INTO mediremind.dose_logs (schedule_id, medicine_id, user_id, dependent_id, scheduled_time, status, recorded_at, notes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-        [
-          data.schedule_id || null,
-          data.medicine_id,
-          data.user_id,
-          data.dependent_id || null,
-          data.scheduled_time,
-          data.status || 'taken',
-          data.recorded_at || new Date().toISOString(),
-          data.notes || ''
-        ]
-      );
-      return { ...res.rows[0], previous_status: null };
+        await client.query('COMMIT');
+        return { log: logRow, stock_count: updatedStockCount, previous_status: previousStatus };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
     }
 
     const store = db.getStore();
@@ -312,9 +355,13 @@ const DoseLog = {
            new Date(l.scheduled_time).getTime() === new Date(data.scheduled_time).getTime()
     );
 
+    const previousStatus = existingIdx !== -1 ? store.dose_logs[existingIdx].status : null;
+    const wasAlreadyTaken = String(previousStatus || '').toLowerCase() === 'taken';
+    let logRow;
+
     if (existingIdx !== -1) {
       const current = store.dose_logs[existingIdx];
-      if (current.status === 'skipped' && data.status === 'taken') {
+      if (current.status === 'skipped' && isTaken) {
         const notes = data.notes || '';
         if (!notes.includes('[RESET]')) {
           const err = new Error('STATUS_LOCKED: Doses marked as skipped are locked against accidental taken status.');
@@ -323,30 +370,40 @@ const DoseLog = {
         }
       }
 
-      const previousStatus = current.status;
-      store.dose_logs[existingIdx].status = data.status;
+      store.dose_logs[existingIdx].status = normStatus;
       store.dose_logs[existingIdx].recorded_at = data.recorded_at || new Date().toISOString();
-      store.dose_logs[existingIdx].notes = notesForRecord(data, previousStatus, current.notes);
-      db.persistStore();
-      return { ...store.dose_logs[existingIdx], previous_status: previousStatus };
+      store.dose_logs[existingIdx].notes = notesForRecord({ ...data, status: normStatus }, previousStatus, current.notes);
+      logRow = store.dose_logs[existingIdx];
+    } else {
+      const id = store.dose_logs.length ? Math.max(...store.dose_logs.map(l => l.id)) + 1 : 1;
+      logRow = {
+        id,
+        schedule_id: data.schedule_id ? Number(data.schedule_id) : null,
+        medicine_id: Number(data.medicine_id),
+        user_id: Number(data.user_id),
+        dependent_id: data.dependent_id ? Number(data.dependent_id) : null,
+        scheduled_time: new Date(data.scheduled_time).toISOString(),
+        status: normStatus,
+        recorded_at: data.recorded_at || new Date().toISOString(),
+        notes: data.notes || '',
+        created_at: new Date().toISOString()
+      };
+      store.dose_logs.push(logRow);
     }
 
-    const id = store.dose_logs.length ? Math.max(...store.dose_logs.map(l => l.id)) + 1 : 1;
-    const newLog = {
-      id,
-      schedule_id: data.schedule_id ? Number(data.schedule_id) : null,
-      medicine_id: Number(data.medicine_id),
-      user_id: Number(data.user_id),
-      dependent_id: data.dependent_id ? Number(data.dependent_id) : null,
-      scheduled_time: new Date(data.scheduled_time).toISOString(),
-      status: data.status || 'taken',
-      recorded_at: data.recorded_at || new Date().toISOString(),
-      notes: data.notes || '',
-      created_at: new Date().toISOString()
-    };
-    store.dose_logs.push(newLog);
+    let med = store.medicines.find(m => Number(m.id) === Number(data.medicine_id));
+    if (med && isTaken && !wasAlreadyTaken) {
+      if (onTakenDecrement) {
+        med = await onTakenDecrement(null) || med;
+      } else {
+        med.stock_count = Math.max(0, (med.stock_count || 0) - 1);
+      }
+    } else if (med && wasAlreadyTaken && !isTaken) {
+      med.stock_count = (med.stock_count || 0) + 1;
+    }
+
     db.persistStore();
-    return { ...newLog, previous_status: null };
+    return { log: logRow, stock_count: med ? med.stock_count : null, previous_status: previousStatus };
   },
 
   async getHistory(userId, { startDate, endDate, dependentId = null, status = null, limit = 300 } = {}) {

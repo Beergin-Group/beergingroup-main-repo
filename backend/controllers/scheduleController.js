@@ -2,6 +2,30 @@ const Schedule = require('../models/Schedule');
 const Medicine = require('../models/Medicine');
 const { getLocalDateString } = require('../utils/dateUtils');
 
+const TIME_24H_REGEX = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+
+function parsePositiveInt(val) {
+  const num = Number(val);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+function validateAndNormalizeDoseTimes(doseTimes) {
+  if (!Array.isArray(doseTimes)) return null;
+  const normalized = [];
+  for (const t of doseTimes) {
+    const match = String(t || '').trim().match(TIME_24H_REGEX);
+    if (!match) return null;
+    normalized.push(`${match[1].padStart(2, '0')}:${match[2]}`);
+  }
+  return normalized;
+}
+
+function isValidDateStr(dateStr) {
+  if (!dateStr) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) return false;
+  return !Number.isNaN(new Date(`${dateStr}T00:00:00Z`).getTime());
+}
+
 exports.getAll = async (req, res) => {
   try {
     const dependentId = req.query.dependent_id ? parseInt(req.query.dependent_id, 10) : null;
@@ -15,7 +39,10 @@ exports.getAll = async (req, res) => {
 
 exports.getById = async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Invalid schedule ID.' });
+    }
     const schedule = await Schedule.findById(id);
     if (!schedule || Number(schedule.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ success: false, message: 'Schedule not found.' });
@@ -30,28 +57,41 @@ exports.getById = async (req, res) => {
 exports.create = async (req, res) => {
   try {
     const { medicine_id, frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, dependent_id } = req.body;
-    if (!medicine_id) {
-      return res.status(400).json({ success: false, message: 'Medicine ID is required.' });
+    const medId = parsePositiveInt(medicine_id);
+    if (!medId) {
+      return res.status(400).json({ success: false, message: 'Valid medicine ID is required.' });
     }
 
-    const medId = parseInt(medicine_id, 10);
+    const isPRN = frequency_type === 'as_needed';
+    let normalizedTimes = [];
+    if (!isPRN) {
+      if (!dose_times || !Array.isArray(dose_times) || !dose_times.length) {
+        return res.status(400).json({ success: false, message: 'At least one dose time is required for fixed schedules.' });
+      }
+      normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
+      if (!normalizedTimes) {
+        return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+      }
+    } else if (Array.isArray(dose_times) && dose_times.length > 0) {
+      normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
+      if (!normalizedTimes) {
+        return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+      }
+    }
+
+    if (!isValidDateStr(start_date) || !isValidDateStr(end_date)) {
+      return res.status(400).json({ success: false, message: 'Invalid date format. Expected YYYY-MM-DD.' });
+    }
+    if (start_date && end_date && end_date < start_date) {
+      return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
+    }
+
     const medicine = await Medicine.findById(medId);
     if (!medicine || Number(medicine.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ success: false, message: 'Referenced medicine not found.' });
     }
 
-    const isPRN = frequency_type === 'as_needed';
-    // For PRN, dose times should be empty. For scheduled, require dose_times or default to ['08:00']
-    let cleanDoseTimes = dose_times;
-    if (!isPRN) {
-      if (!cleanDoseTimes || (Array.isArray(cleanDoseTimes) && cleanDoseTimes.length === 0)) {
-        return res.status(400).json({ success: false, message: 'At least one dose time is required for fixed schedules.' });
-      }
-    } else {
-      // For PRN, allow optional dose_times (preserve if provided, or empty array)
-      cleanDoseTimes = Array.isArray(dose_times) ? dose_times : [];
-    }
-
+    const cleanDoseTimes = normalizedTimes;
     const startDateVal = start_date || getLocalDateString();
     if (end_date && end_date < startDateVal) {
       return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
@@ -98,7 +138,10 @@ exports.create = async (req, res) => {
 
 exports.update = async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Invalid schedule ID.' });
+    }
     const existing = await Schedule.findById(id);
     if (!existing || Number(existing.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ success: false, message: 'Schedule not found.' });
@@ -106,8 +149,24 @@ exports.update = async (req, res) => {
 
     const { frequency_type, frequency_value, dose_times, meal_timing, start_date, end_date, is_active } = req.body;
 
-    const checkTimes = dose_times !== undefined ? dose_times : existing.dose_times;
+    if (!isValidDateStr(start_date) || !isValidDateStr(end_date)) {
+      return res.status(400).json({ success: false, message: 'Invalid date format. Expected YYYY-MM-DD.' });
+    }
+
     const checkFreq = frequency_type || existing.frequency_type;
+    let checkTimes = existing.dose_times;
+    if (dose_times !== undefined) {
+      if (checkFreq === 'as_needed' && Array.isArray(dose_times) && dose_times.length === 0) {
+        checkTimes = [];
+      } else {
+        const normalizedTimes = validateAndNormalizeDoseTimes(dose_times);
+        if (!normalizedTimes || !normalizedTimes.length) {
+          return res.status(400).json({ success: false, message: 'Invalid dose time format. Expected HH:mm (24-hour).' });
+        }
+        checkTimes = normalizedTimes;
+      }
+    }
+
     const checkStartDate = start_date || existing.start_date;
     const checkEndDate = end_date !== undefined ? end_date : existing.end_date;
     if (checkEndDate && checkEndDate < checkStartDate) {
@@ -150,7 +209,10 @@ exports.update = async (req, res) => {
 
 exports.delete = async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Invalid schedule ID.' });
+    }
     const existing = await Schedule.findById(id);
     if (!existing || Number(existing.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ success: false, message: 'Schedule not found.' });

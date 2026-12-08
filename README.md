@@ -1,4 +1,4 @@
-# MediRemind — Web System (UCLIS MVC Standard)
+# MediRemind — Web System 
 
 **Course:** Application Development and Emerging Technologies  
 **Instructor:** Mr. Henzon Paul Dionsay  
@@ -133,7 +133,7 @@ npm run dev
 
 ---
 
-## 🔑 Demo Login Accounts
+##  Demo Login Accounts
 
 | Role | Email | Password | Access Capabilities |
 |---|---|---|---|

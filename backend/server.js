@@ -60,6 +60,15 @@ app.get('*', (req, res) => {
 
 // ─── Global Error Handler ─────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
+  if (err && (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400))) {
+    return res.status(400).json({ success: false, message: 'Malformed JSON request body.' });
+  }
+  if (err && err.code === '23505') {
+    return res.status(409).json({ success: false, message: 'Duplicate record violates unique constraint.' });
+  }
+  if (err && ['23503', '23514', '22P02', '22007'].includes(err.code)) {
+    return res.status(400).json({ success: false, message: 'Invalid data or database constraint violation.' });
+  }
   console.error('Unhandled server error:', err);
   res.status(500).json({ success: false, message: 'An unexpected server error occurred.' });
 });
@@ -82,4 +91,8 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;

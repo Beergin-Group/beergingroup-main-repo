@@ -194,7 +194,7 @@ export default function Dashboard() {
     stopAlarmSound()
     try {
       setActionLoading(true)
-      await api.post('/dose-logs/record', {
+      const res = await api.post('/dose-logs/record', {
         schedule_id: dose.schedule_id,
         medicine_id: dose.medicine_id,
         scheduled_time: dose.scheduled_time,
@@ -205,6 +205,10 @@ export default function Dashboard() {
 
       if (status === 'taken') {
         toast.success(`Marked ${dose.medicine_name} as Taken!`)
+        const updatedStock = res.data?.stock_count ?? res.data?.data?.stock_count
+        if (updatedStock !== undefined && updatedStock !== null && Number(updatedStock) <= 5) {
+          toast.warning(`Low stock: ${updatedStock} pills remaining. Refill soon!`)
+        }
       } else if (status === 'skipped') {
         toast.warning(`Marked ${dose.medicine_name} as Skipped.`)
       } else {

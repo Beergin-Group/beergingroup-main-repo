@@ -1,0 +1,42 @@
+{
+  "version": 3,
+  "artifactType": {
+    "type": "APK"
+  },
+  "applicationId": "com.beergingroup.mediremind",
+  "variantName": "release",
+  "outputFile": "app-release.apk",
+  "elements": [
+    {
+      "type": "SINGLE",
+      "filters": [],
+      "attributes": [],
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "outputFile": "app-release.apk"
+    },
+    {
+      "type": "SINGLE",
+      "filters": [],
+      "attributes": [],
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "outputFile": "app-debug.apk"
+    }
+  ],
+  "elementType": "File",
+  "task": "5.5",
+  "buildType": "release",
+  "minSdkVersion": 21,
+  "targetSdkVersion": 34,
+  "compileSdkVersion": 34,
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.SCHEDULE_EXACT_ALARM"
+  ],
+  "author": "Jibson Cabilin (@jizzcabilin-art)",
+  "team": "Beergin",
+  "course": "Application Development and Emerging Technologies",
+  "instructor": "Mr. Henzon Paul Dionsay"
+}
