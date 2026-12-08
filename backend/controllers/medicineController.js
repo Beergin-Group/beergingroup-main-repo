@@ -104,7 +104,19 @@ exports.update = async (req, res) => {
       });
     }
 
-    const updated = await Medicine.update(id, req.user.id, req.body);
+    // Only pass allowed fields to update - exclude id, user_id, dependent_id, created_at
+    const allowedUpdates = {};
+    if (name !== undefined) allowedUpdates.name = name.trim();
+    if (dosage !== undefined) allowedUpdates.dosage = dosage.trim();
+    if (form !== undefined) allowedUpdates.form = form.toLowerCase();
+    if (instructions !== undefined) allowedUpdates.instructions = instructions;
+    if (stock_count !== undefined) allowedUpdates.stock_count = parseInt(stock_count, 10);
+    if (low_stock_threshold !== undefined) allowedUpdates.low_stock_threshold = parseInt(low_stock_threshold, 10);
+    if (color !== undefined) allowedUpdates.color = color.toLowerCase();
+    if (shape !== undefined) allowedUpdates.shape = shape;
+    if (icon !== undefined) allowedUpdates.icon = icon;
+
+    const updated = await Medicine.update(id, req.user.id, allowedUpdates);
     return res.json({ success: true, message: 'Medicine updated successfully.', data: updated });
   } catch (err) {
     console.error('Update medicine error:', err);
@@ -135,7 +147,10 @@ exports.refill = async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { amount } = req.body;
-    const refillQty = parseInt(amount, 10) || 30;
+    const refillQty = parseInt(amount, 10);
+    if (!Number.isFinite(refillQty) || refillQty <= 0) {
+      return res.status(400).json({ success: false, message: 'Refill amount must be greater than zero.' });
+    }
 
     const existing = await Medicine.findById(id);
     if (!existing || Number(existing.user_id) !== Number(req.user.id)) {
@@ -143,6 +158,9 @@ exports.refill = async (req, res) => {
     }
 
     const updated = await Medicine.refillStock(id, req.user.id, refillQty);
+    if (!updated) {
+      return res.status(400).json({ success: false, message: 'Invalid refill amount.' });
+    }
     return res.json({ success: true, message: `Refilled +${refillQty} units.`, data: updated });
   } catch (err) {
     console.error('Refill medicine error:', err);

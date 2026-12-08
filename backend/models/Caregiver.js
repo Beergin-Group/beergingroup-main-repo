@@ -110,7 +110,35 @@ const Caregiver = {
 
   async delete(id, caregiverId) {
     if (db.getDriver() === 'postgres') {
-      await db.getPgPool().query('DELETE FROM mediremind.dependents WHERE id = $1 AND caregiver_id = $2', [id, caregiverId]);
+      const pool = db.getPgPool();
+      await pool.query('BEGIN');
+      try {
+        // First, soft-delete all medicines for this dependent
+        await pool.query(
+          `UPDATE mediremind.medicines
+           SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+           WHERE dependent_id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+          [id, caregiverId]
+        );
+        // Then, soft-delete all schedules for this dependent
+        await pool.query(
+          `UPDATE mediremind.schedules
+           SET is_active = FALSE, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+           WHERE dependent_id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+          [id, caregiverId]
+        );
+        // Finally, soft-delete the dependent
+        await pool.query(
+          `UPDATE mediremind.dependents
+           SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND caregiver_id = $2 AND deleted_at IS NULL`,
+          [id, caregiverId]
+        );
+        await pool.query('COMMIT');
+      } catch (err) {
+        await pool.query('ROLLBACK');
+        throw err;
+      }
       return true;
     }
     const store = db.getStore();

@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS mediremind.medicines (
     dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     name VARCHAR(150) NOT NULL,
     dosage VARCHAR(50) NOT NULL,
-    form VARCHAR(30) DEFAULT 'tablet' CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'other')),
+    form VARCHAR(30) DEFAULT 'tablet' CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'patch', 'other')),
     instructions TEXT,
     stock_count INTEGER DEFAULT 30 CHECK (stock_count >= 0),
     low_stock_threshold INTEGER DEFAULT 5 CHECK (low_stock_threshold >= 0),
@@ -77,12 +77,16 @@ CREATE TABLE IF NOT EXISTS mediremind.medicines (
 ALTER TABLE mediremind.medicines ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE mediremind.medicines ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
 
+ALTER TABLE mediremind.medicines DROP CONSTRAINT IF EXISTS medicines_form_check;
+ALTER TABLE mediremind.medicines ADD CONSTRAINT medicines_form_check
+  CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'patch', 'other'));
+
 CREATE TABLE IF NOT EXISTS mediremind.schedules (
     id SERIAL PRIMARY KEY,
     medicine_id INTEGER NOT NULL REFERENCES mediremind.medicines(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
     dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
-    frequency_type VARCHAR(30) NOT NULL DEFAULT 'daily' CHECK (frequency_type IN ('daily', 'every_x_hours', 'specific_days', 'as_needed')),
+    frequency_type VARCHAR(30) NOT NULL DEFAULT 'daily' CHECK (frequency_type IN ('daily', 'weekly', 'every_x_hours', 'specific_days', 'as_needed')),
     frequency_value VARCHAR(100) DEFAULT '1',
     dose_times TEXT NOT NULL DEFAULT '[]',
     meal_timing VARCHAR(30) DEFAULT 'no_food_relation' CHECK (meal_timing IN ('before_meal', 'with_meal', 'after_meal', 'no_food_relation', 'empty_stomach')),
@@ -97,6 +101,10 @@ CREATE TABLE IF NOT EXISTS mediremind.schedules (
 ALTER TABLE mediremind.schedules ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE mediremind.schedules ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
 
+ALTER TABLE mediremind.schedules DROP CONSTRAINT IF EXISTS schedules_frequency_type_check;
+ALTER TABLE mediremind.schedules ADD CONSTRAINT schedules_frequency_type_check
+  CHECK (frequency_type IN ('daily', 'weekly', 'every_x_hours', 'specific_days', 'as_needed'));
+
 CREATE TABLE IF NOT EXISTS mediremind.dose_logs (
     id SERIAL PRIMARY KEY,
     schedule_id INTEGER REFERENCES mediremind.schedules(id) ON DELETE CASCADE,
@@ -108,10 +116,12 @@ CREATE TABLE IF NOT EXISTS mediremind.dose_logs (
     recorded_at TIMESTAMP WITH TIME ZONE,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP WITH TIME ZONE
 );
 
 ALTER TABLE mediremind.dose_logs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE mediremind.dose_logs ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
 
 CREATE TABLE IF NOT EXISTS mediremind.refill_transactions (
     id SERIAL PRIMARY KEY,

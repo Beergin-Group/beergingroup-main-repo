@@ -1,6 +1,6 @@
 const db = require('../config/db');
 
-const VALID_FORMS = ['tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'other'];
+const VALID_FORMS = ['tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'patch', 'tablet_patch', 'other'];
 
 const Medicine = {
   VALID_FORMS,
@@ -143,7 +143,12 @@ const Medicine = {
     const store = db.getStore();
     const idx = store.medicines.findIndex(m => Number(m.id) === Number(id) && Number(m.user_id) === Number(userId));
     if (idx === -1) return null;
-    store.medicines[idx] = { ...store.medicines[idx], ...updates };
+    const allowed = ['name', 'dosage', 'form', 'instructions', 'stock_count', 'low_stock_threshold', 'color', 'shape', 'icon'];
+    const patch = {};
+    for (const key of allowed) {
+      if (updates[key] !== undefined) patch[key] = updates[key];
+    }
+    store.medicines[idx] = { ...store.medicines[idx], ...patch };
     db.persistStore();
     return store.medicines[idx];
   },
@@ -167,10 +172,16 @@ const Medicine = {
   },
 
   async refillStock(id, userId, amount, { unit_cost = 0, pharmacy_name = 'Local Pharmacy', notes = null } = {}) {
+    // Ensure amount is positive and valid
+    const validAmount = Math.abs(Number(amount) || 0);
+    if (validAmount <= 0) {
+      return null;
+    }
+
     if (db.getDriver() === 'postgres') {
       await db.getPgPool().query(
         'CALL mediremind.sp_process_prescription_refill($1, $2, $3, $4, $5, $6)',
-        [id, userId, Number(amount), Number(unit_cost) || 0, pharmacy_name, notes]
+        [id, userId, validAmount, Number(unit_cost) || 0, pharmacy_name, notes]
       );
       const res = await db.getPgPool().query(
         'SELECT * FROM mediremind.medicines WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL',
@@ -181,7 +192,7 @@ const Medicine = {
     const store = db.getStore();
     const m = store.medicines.find(x => Number(x.id) === Number(id) && Number(x.user_id) === Number(userId));
     if (m) {
-      m.stock_count = (m.stock_count || 0) + Number(amount);
+      m.stock_count = (m.stock_count || 0) + validAmount;
       db.persistStore();
       return m;
     }

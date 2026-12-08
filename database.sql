@@ -99,7 +99,7 @@ CREATE TABLE mediremind.medicines (
     dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
     name VARCHAR(150) NOT NULL,
     dosage VARCHAR(50) NOT NULL,
-    form VARCHAR(30) DEFAULT 'tablet' CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'other')),
+    form VARCHAR(30) DEFAULT 'tablet' CHECK (form IN ('tablet', 'capsule', 'syrup', 'injection', 'drops', 'inhaler', 'topical', 'powder', 'patch', 'other')),
     instructions TEXT,
     stock_count INTEGER DEFAULT 30 CHECK (stock_count >= 0),
     low_stock_threshold INTEGER DEFAULT 5 CHECK (low_stock_threshold >= 0),
@@ -116,7 +116,7 @@ CREATE TABLE mediremind.schedules (
     medicine_id INTEGER NOT NULL REFERENCES mediremind.medicines(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES mediremind.users(id) ON DELETE CASCADE,
     dependent_id INTEGER REFERENCES mediremind.dependents(id) ON DELETE CASCADE,
-    frequency_type VARCHAR(30) NOT NULL DEFAULT 'daily' CHECK (frequency_type IN ('daily', 'every_x_hours', 'specific_days', 'as_needed')),
+    frequency_type VARCHAR(30) NOT NULL DEFAULT 'daily' CHECK (frequency_type IN ('daily', 'weekly', 'every_x_hours', 'specific_days', 'as_needed')),
     frequency_value VARCHAR(100) DEFAULT '1',
     dose_times TEXT NOT NULL DEFAULT '[]',
     meal_timing VARCHAR(30) DEFAULT 'no_food_relation' CHECK (meal_timing IN ('before_meal', 'with_meal', 'after_meal', 'no_food_relation', 'empty_stomach')),
@@ -139,7 +139,8 @@ CREATE TABLE mediremind.dose_logs (
     recorded_at TIMESTAMP WITH TIME ZONE,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE mediremind.refill_transactions (

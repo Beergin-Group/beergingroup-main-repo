@@ -41,17 +41,21 @@ exports.create = async (req, res) => {
     }
 
     const isPRN = frequency_type === 'as_needed';
-    // For PRN, dose times can be empty. For scheduled, require dose_times or default to ['08:00']
+    // For PRN, dose times should be empty. For scheduled, require dose_times or default to ['08:00']
     let cleanDoseTimes = dose_times;
     if (!isPRN) {
       if (!cleanDoseTimes || (Array.isArray(cleanDoseTimes) && cleanDoseTimes.length === 0)) {
         return res.status(400).json({ success: false, message: 'At least one dose time is required for fixed schedules.' });
       }
     } else {
-      cleanDoseTimes = Array.isArray(cleanDoseTimes) ? cleanDoseTimes : [];
+      // For PRN, allow optional dose_times (preserve if provided, or empty array)
+      cleanDoseTimes = Array.isArray(dose_times) ? dose_times : [];
     }
 
     const startDateVal = start_date || getLocalDateString();
+    if (end_date && end_date < startDateVal) {
+      return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
+    }
     const depId = dependent_id ? parseInt(dependent_id, 10) : (medicine.dependent_id || null);
 
     // Guard against duplicate schedule
@@ -105,6 +109,10 @@ exports.update = async (req, res) => {
     const checkTimes = dose_times !== undefined ? dose_times : existing.dose_times;
     const checkFreq = frequency_type || existing.frequency_type;
     const checkStartDate = start_date || existing.start_date;
+    const checkEndDate = end_date !== undefined ? end_date : existing.end_date;
+    if (checkEndDate && checkEndDate < checkStartDate) {
+      return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
+    }
 
     const duplicate = await Schedule.findDuplicate(req.user.id, existing.dependent_id, {
       medicine_id: existing.medicine_id,

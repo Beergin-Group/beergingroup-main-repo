@@ -25,6 +25,14 @@ function isScheduleActiveOnDate(schedule, targetDateStr) {
     }
   }
 
+  if (schedule.frequency_type === 'weekly') {
+    const startDay = startDate.getDay();
+    const targetDay = targetDate.getDay();
+    if (startDay !== targetDay) {
+      return false;
+    }
+  }
+
   return true;
 }
 
@@ -42,7 +50,8 @@ exports.getToday = async (req, res) => {
     for (const sched of schedules) {
       if (!isScheduleActiveOnDate(sched, targetDateStr)) continue;
 
-      const doseTimes = Array.isArray(sched.dose_times) ? sched.dose_times : JSON.parse(sched.dose_times || '[]');
+      const parsedTimes = Array.isArray(sched.dose_times) ? sched.dose_times : JSON.parse(sched.dose_times || '[]');
+      const doseTimes = (sched.frequency_type === 'as_needed' && parsedTimes.length === 0) ? ['08:00'] : parsedTimes;
       for (const timeStr of doseTimes) {
         const scheduledTimeIso = new Date(`${targetDateStr}T${timeStr}:00.000Z`).toISOString();
         
@@ -164,14 +173,20 @@ exports.record = async (req, res) => {
       throw guardErr;
     }
 
-    if (status === 'taken') {
+    const previousStatus = log.previous_status ?? null;
+    const saved = { ...log };
+    delete saved.previous_status;
+
+    if (status === 'taken' && previousStatus !== 'taken') {
       await Medicine.decrementStock(medicine.id, 1);
+    } else if (previousStatus === 'taken' && status !== 'taken') {
+      await Medicine.decrementStock(medicine.id, -1);
     }
 
     return res.status(201).json({
       success: true,
       message: `Dose recorded as ${status}.`,
-      data: log
+      data: saved
     });
   } catch (err) {
     console.error('Record dose error:', err);
@@ -195,5 +210,22 @@ exports.getHistory = async (req, res) => {
   } catch (err) {
     console.error('Get dose history error:', err);
     return res.status(500).json({ success: false, message: 'Failed to retrieve dose history.' });
+  }
+};
+
+exports.remove = async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid log ID.' });
+    }
+    const deleted = await DoseLog.softDelete(id, req.user.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Dose log not found.' });
+    }
+    return res.json({ success: true, message: 'Dose log soft-deleted successfully.', data: deleted });
+  } catch (err) {
+    console.error('Soft delete dose log error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to delete dose log.' });
   }
 };
