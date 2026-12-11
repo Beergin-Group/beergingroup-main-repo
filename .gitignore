@@ -1,2 +1,34 @@
+# Dependencies
 node_modules/
+
+# Environment
 .env
+.env.*
+!.env.example
+
+# Runtime data
+**/data/mediremind.json
+
+# Build artifacts
+dist/
+build/
+*.apk
+*.exe
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Local & Generated Flutter/Windows Artifacts
+flutter_app/release/
+flutter_app/windows/flutter/
+flutter_app/android/gradle/
+backend/Fortforwarding.txt
+/package-lock.json
