@@ -1,6 +1,27 @@
+# Dependencies
 node_modules/
+
+# Environment
 .env
-data/mediremind.json
+.env.*
+!.env.example
+
+# Runtime data
+**/data/mediremind.json
+
+# Build artifacts
+dist/
+build/
+*.apk
+*.exe
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Logs & OS
 *.log
 .DS_Store
 Thumbs.db
