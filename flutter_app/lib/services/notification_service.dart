@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -21,7 +22,7 @@ class NotificationService {
   static bool get isInitialized => _isInitialized;
 
   // High-Priority Notification Channel Definition (Issue #57)
-  static const String channelId = 'mediremind_doses';
+  static const String channelId = 'mediremind_doses_v2';
   static const String channelName = 'Medication Reminders';
   static const String channelDescription =
       'High-priority alerts for scheduled medication intake and alarms';
@@ -104,6 +105,7 @@ class NotificationService {
             AndroidFlutterLocalNotificationsPlugin>();
         if (androidPlugin != null) {
           final granted = await androidPlugin.requestNotificationsPermission();
+          await androidPlugin.requestExactAlarmsPermission();
           return granted ?? false;
         }
       }
@@ -113,17 +115,22 @@ class NotificationService {
     return true;
   }
 
-  /// High-priority notification details configuration
+  /// High-priority alarm notification details configuration
   static NotificationDetails get _notificationDetails {
-    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
       channelDescription: channelDescription,
       importance: Importance.max,
-      priority: Priority.high,
+      priority: Priority.max,
       playSound: true,
       enableVibration: true,
-      styleInformation: BigTextStyleInformation(''),
+      category: AndroidNotificationCategory.alarm,
+      fullScreenIntent: true,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      timeoutAfter: 20000, // Rings for 20 seconds per wave
+      additionalFlags: Int32List.fromList(<int>[4]), // FLAG_INSISTENT: rings continuously for the 20s window
+      styleInformation: const BigTextStyleInformation(''),
       icon: '@mipmap/ic_launcher',
     );
 
@@ -133,7 +140,7 @@ class NotificationService {
       presentSound: true,
     );
 
-    return const NotificationDetails(
+    return NotificationDetails(
       android: androidDetails,
       iOS: darwinDetails,
       macOS: darwinDetails,
@@ -187,32 +194,58 @@ class NotificationService {
     if (!_isInitialized) await init();
 
     try {
+      final int baseId = id.abs() % 100000;
       final tz.TZDateTime scheduledDate = _nextInstanceOfTime(time);
 
-      await _notificationsPlugin.zonedSchedule(
-        id,
-        title,
-        body,
-        scheduledDate,
-        _notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time, // Recurring daily
-        payload: payload,
-      );
+      // 4 waves: 0s, +40s, +80s, +120s (20s ring + 20s interval, up to 2 minutes)
+      for (int wave = 0; wave < 4; wave++) {
+        final int waveId = baseId + (wave * 100000);
+        final tz.TZDateTime waveTime = scheduledDate.add(Duration(seconds: wave * 40));
+        try {
+          await _notificationsPlugin.zonedSchedule(
+            waveId,
+            title,
+            body,
+            waveTime,
+            _notificationDetails,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            matchDateTimeComponents: DateTimeComponents.time,
+            payload: payload,
+          );
+        } catch (_) {
+          await _notificationsPlugin.zonedSchedule(
+            waveId,
+            title,
+            body,
+            waveTime,
+            _notificationDetails,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            matchDateTimeComponents: DateTimeComponents.time,
+            payload: payload,
+          );
+        }
+      }
 
-      debugPrint('[NotificationService] Scheduled alarm #$id for $title at ${time.hour}:${time.minute}');
+      debugPrint('[NotificationService] Scheduled 4-wave alarm #$baseId for $title at ${time.hour}:${time.minute}');
     } catch (e) {
       debugPrint('[NotificationService] Error scheduling alarm #$id: $e');
     }
   }
 
-  /// Cancels a specific scheduled dose alarm (Issue #58 cancellation logic)
+  /// Cancels all 4 waves of a scheduled dose alarm & any snoozed alarm waves (Issue #58 cancellation logic)
   static Future<void> cancelDoseNotification(int id) async {
     try {
-      await _notificationsPlugin.cancel(id);
-      debugPrint('[NotificationService] Canceled alarm #$id');
+      final int baseId = id.abs() % 100000;
+      final int snoozeBaseId = baseId + 500000;
+      for (int wave = 0; wave < 4; wave++) {
+        await _notificationsPlugin.cancel(baseId + (wave * 100000));
+        await _notificationsPlugin.cancel(snoozeBaseId + (wave * 100000));
+      }
+      debugPrint('[NotificationService] Canceled alarm waves for #$baseId and snooze #$snoozeBaseId');
     } catch (e) {
       debugPrint('[NotificationService] Error canceling alarm #$id: $e');
     }
@@ -239,22 +272,42 @@ class NotificationService {
     if (!_isInitialized) await init();
 
     try {
+      final int snoozeBaseId = (id.abs() % 100000) + 500000;
       final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
       final tz.TZDateTime scheduledDate = now.add(Duration(minutes: minutes));
 
-      await _notificationsPlugin.zonedSchedule(
-        id + 500000,
-        '⏰ Snoozed Reminder: $title',
-        body,
-        scheduledDate,
-        _notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        payload: payload ?? 'snooze_schedule_id=$id',
-      );
+      // 4 waves: 0s, +40s, +80s, +120s (20s ring + 20s interval, up to 2 minutes)
+      for (int wave = 0; wave < 4; wave++) {
+        final int waveId = snoozeBaseId + (wave * 100000);
+        final tz.TZDateTime waveTime = scheduledDate.add(Duration(seconds: wave * 40));
+        try {
+          await _notificationsPlugin.zonedSchedule(
+            waveId,
+            '⏰ Snoozed Reminder: $title',
+            body,
+            waveTime,
+            _notificationDetails,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            payload: payload ?? 'snooze_schedule_id=$id',
+          );
+        } catch (_) {
+          await _notificationsPlugin.zonedSchedule(
+            waveId,
+            '⏰ Snoozed Reminder: $title',
+            body,
+            waveTime,
+            _notificationDetails,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            payload: payload ?? 'snooze_schedule_id=$id',
+          );
+        }
+      }
 
-      debugPrint('[NotificationService] Snoozed alarm #$id for +$minutes minutes ($scheduledDate)');
+      debugPrint('[NotificationService] Snoozed 4-wave alarm #$snoozeBaseId for +$minutes minutes ($scheduledDate)');
     } catch (e) {
       debugPrint('[NotificationService] Error snoozing alarm #$id: $e');
     }

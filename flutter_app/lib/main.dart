@@ -47,7 +47,14 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
-        ChangeNotifierProvider(create: (_) => MedicineService()),
+        ChangeNotifierProxyProvider<AuthService, MedicineService>(
+          create: (_) => MedicineService(),
+          update: (_, auth, medService) {
+            final service = medService ?? MedicineService();
+            service.syncAuth(auth.isAuthenticated, auth.currentUser?.id);
+            return service;
+          },
+        ),
       ],
       child: const MediRemindApp(),
     ),

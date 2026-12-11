@@ -17,7 +17,7 @@ class MobileSchedulesScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text(
           'Reminder Schedules',
@@ -25,7 +25,7 @@ class MobileSchedulesScreen extends StatelessWidget {
         ),
       ),
       body: RefreshIndicator(
-        color: const Color(0xFF0D9488),
+        color: const Color(0xFF2563EB),
         onRefresh: () async {
           await medService.fetchMedicines();
           await medService.fetchSchedules();
@@ -43,14 +43,19 @@ class MobileSchedulesScreen extends StatelessWidget {
                   final medId = grouped.keys.elementAt(idx);
                   final medSchedules = grouped[medId]!;
                   final first = medSchedules.first;
+                  final matchingMed = medService.medicines.where((m) => m.id == medId).firstOrNull;
+                  final displayMedName = (first.medicineName.isNotEmpty && first.medicineName != 'Medication' && first.medicineName != 'Medicine')
+                      ? first.medicineName
+                      : (matchingMed?.name ?? first.medicineName);
+                  final displayDosage = first.dosage.isNotEmpty ? first.dosage : (matchingMed?.dosage ?? '');
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,21 +63,24 @@ class MobileSchedulesScreen extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              first.medicineName,
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
+                            Expanded(
                               child: Text(
-                                first.dosage,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: Color(0xFF475569)),
+                                displayMedName,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                               ),
                             ),
+                            if (displayDosage.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  displayDosage,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: Color(0xFF475569)),
+                                ),
+                              ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -89,7 +97,7 @@ class MobileSchedulesScreen extends StatelessWidget {
                                     ? const Color(0xFFDCFCE7)
                                     : isSkipped
                                         ? const Color(0xFFFEE2E2)
-                                        : const Color(0xFFF8FAFC),
+                                        : const Color(0xFFF1F5F9),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: isTaken
@@ -113,7 +121,7 @@ class MobileSchedulesScreen extends StatelessWidget {
                                         ? const Color(0xFF16A34A)
                                         : isSkipped
                                             ? const Color(0xFFDC2626)
-                                            : const Color(0xFF0D9488),
+                                            : const Color(0xFF2563EB),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
@@ -126,6 +134,51 @@ class MobileSchedulesScreen extends StatelessWidget {
                                           : isSkipped
                                               ? const Color(0xFFDC2626)
                                               : const Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    onTap: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Delete Schedule'),
+                                          content: Text(
+                                            'Are you sure you want to delete this schedule (${s.medicineName} at ${s.doseTime})?',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.of(ctx).pop(false),
+                                              child: const Text('Cancel'),
+                                            ),
+                                            ElevatedButton(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: const Color(0xFFDC2626),
+                                                foregroundColor: Colors.white,
+                                              ),
+                                              onPressed: () => Navigator.of(ctx).pop(true),
+                                              child: const Text('Delete'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed == true) {
+                                        await medService.deleteSchedule(s.id);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Deleted schedule: ${s.medicineName} (${s.doseTime})'),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: Color(0xFFEF4444),
                                     ),
                                   ),
                                 ],

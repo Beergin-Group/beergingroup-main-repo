@@ -91,7 +91,51 @@ class AuthService extends ChangeNotifier {
         _errorMessage = error['message'] ?? 'Invalid email or password.';
       }
     } catch (e) {
-      _errorMessage = 'Network Error: Cannot connect to http://localhost:5000. Ensure the Node.js backend is running.';
+      _errorMessage = 'Network Error: Cannot connect to ${ApiService.baseUrl}. Ensure the backend and Dev Tunnel are active.';
+      _isBackendConnected = false;
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  /// Registers a new account via POST /api/auth/register.
+  Future<bool> register({
+    required String name,
+    required String email,
+    required String password,
+    required String role,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('${ApiService.baseUrl}/auth/register'),
+            headers: ApiService.defaultHeaders,
+            body: jsonEncode({
+              'name': name,
+              'email': email,
+              'password': password,
+              'role': role,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 200 && response.statusCode < 300 && data['success'] == true) {
+        _isBackendConnected = true;
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _errorMessage = data['message'] ?? 'Registration failed.';
+      }
+    } catch (e) {
+      _errorMessage = 'Network Error: Cannot connect to ${ApiService.baseUrl}. Ensure the backend and Dev Tunnel are active.';
       _isBackendConnected = false;
     }
 

@@ -25,26 +25,15 @@ class MobileMedicinesScreen extends StatelessWidget {
     final items = medService.filteredMedicines;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text(
           'Medication Catalog',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0D9488), size: 26),
-            onPressed: () {
-              showMobileAddEditMedicineSheet(
-                context: context,
-                onSave: (newMed) => medService.addMedicine(newMed),
-              );
-            },
-          ),
-        ],
       ),
       body: RefreshIndicator(
-        color: const Color(0xFF0D9488),
+        color: const Color(0xFF2563EB),
         onRefresh: () async {
           await medService.fetchMedicines();
         },
@@ -63,11 +52,11 @@ class MobileMedicinesScreen extends StatelessWidget {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
                   ),
                 ),
               ),
@@ -94,9 +83,9 @@ class MobileMedicinesScreen extends StatelessWidget {
                         color: isSelected ? Colors.white : const Color(0xFF475569),
                       ),
                       backgroundColor: Colors.white,
-                      selectedColor: const Color(0xFF0D9488),
+                      selectedColor: const Color(0xFF2563EB),
                       side: BorderSide(
-                        color: isSelected ? const Color(0xFF0D9488) : const Color(0xFFCBD5E1),
+                        color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
                       ),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                       onSelected: (_) => medService.setSelectedForm(form),
@@ -133,14 +122,40 @@ class MobileMedicinesScreen extends StatelessWidget {
                             showMobileAddEditMedicineSheet(
                               context: context,
                               initialMedicine: med,
-                              onSave: (updated) => medService.updateMedicine(updated),
+                              onSave: (updated) async {
+                                final ok = await medService.updateMedicine(updated);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        ok
+                                            ? 'Updated "${updated.name}"!'
+                                            : (medService.lastError ?? 'Failed to update "${updated.name}".'),
+                                      ),
+                                      backgroundColor: ok ? const Color(0xFF2563EB) : const Color(0xFFDC2626),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
                             );
                           },
                           onDelete: () {
                             showMobileDeleteConfirmationSheet(
                               context: context,
                               medicineName: med.name,
-                              onConfirm: () => medService.deleteMedicine(med.id),
+                              onConfirm: () async {
+                                await medService.deleteMedicine(med.id);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Deleted "${med.name}"'),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
                             );
                           },
                           onRefill: () {
@@ -148,7 +163,7 @@ class MobileMedicinesScreen extends StatelessWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Refilled ${med.name} (+30 units)!'),
-                                backgroundColor: const Color(0xFF0D9488),
+                                backgroundColor: const Color(0xFF2563EB),
                               ),
                             );
                           },

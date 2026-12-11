@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/medicine.dart';
 import '../models/schedule.dart';
 import 'api_service.dart';
@@ -43,7 +44,7 @@ class MedicineService extends ChangeNotifier {
 
   double get adherenceRate {
     final total = takenDoses + skippedDoses;
-    if (total == 0) return 100.0;
+    if (total == 0) return 0.0;
     return double.parse(((takenDoses / total) * 100).toStringAsFixed(1));
   }
 
@@ -59,35 +60,76 @@ class MedicineService extends ChangeNotifier {
   List<Map<String, dynamic>> _missedDoseItems = [];
 
   double get overallAdherenceRate {
-    if (_backendAdherenceRate > 0) return _backendAdherenceRate;
-    return adherenceRate;
+    final taken = totalTakenDoses;
+    final missed = totalMissedOrSkippedDoses;
+    final total = taken + missed;
+    if (total > 0) {
+      return double.parse(((taken / total) * 100).toStringAsFixed(1));
+    }
+    return _backendAdherenceRate;
   }
 
   int get totalScheduledDoses {
-    if (_totalScheduled > 0) return _totalScheduled;
-    final total = _schedules.length;
-    return total > 0 ? total : 5;
+    return _totalScheduled > _schedules.length ? _totalScheduled : _schedules.length;
   }
 
   int get totalTakenDoses {
-    if (_totalTaken > 0) return _totalTaken;
-    return takenDoses;
+    return _totalTaken > takenDoses ? _totalTaken : takenDoses;
   }
 
   int get totalMissedOrSkippedDoses {
-    if (_totalMissedOrSkipped > 0) return _totalMissedOrSkipped;
-    return skippedDoses;
+    return _totalMissedOrSkipped > skippedDoses ? _totalMissedOrSkipped : skippedDoses;
   }
 
-  int get currentStreakDays => _currentStreakDays > 0 ? _currentStreakDays : (takenDoses > 0 ? 3 : 0);
-  List<Map<String, dynamic>> get weeklyReport => _weeklyReport.isNotEmpty ? _weeklyReport : _generateFallbackWeeklyReport();
-  List<Map<String, dynamic>> get missedDoseItems => _missedDoseItems.isNotEmpty ? _missedDoseItems : _generateFallbackMissedItems();
+  int get currentStreakDays => _currentStreakDays;
+  List<Map<String, dynamic>> get weeklyReport => _weeklyReport;
+  List<Map<String, dynamic>> get missedDoseItems => _missedDoseItems;
+
+  int? _syncedUserId;
+  bool _wasAuthenticated = false;
 
   MedicineService() {
-    _seedDefaultData();
-    fetchMedicines();
-    fetchSchedules();
-    fetchAdherenceData();
+    if (ApiService.authToken != null) {
+      fetchMedicines();
+      fetchSchedules();
+      fetchAdherenceData();
+    }
+  }
+
+  /// Syncs MedicineService state with AuthService login/logout changes
+  void syncAuth(bool isAuthenticated, int? userId) {
+    if (!isAuthenticated) {
+      if (_wasAuthenticated || _medicines.isNotEmpty || _schedules.isNotEmpty) {
+        _medicines = [];
+        _schedules = [];
+        _weeklyReport = [];
+        _missedDoseItems = [];
+        _totalTaken = 0;
+        _totalMissedOrSkipped = 0;
+        _currentStreakDays = 0;
+        _syncedUserId = null;
+        _wasAuthenticated = false;
+        NotificationService.cancelAllNotifications();
+        notifyListeners();
+      }
+      return;
+    }
+
+    if (!_wasAuthenticated || _syncedUserId != userId) {
+      _wasAuthenticated = true;
+      _syncedUserId = userId;
+      _medicines = [];
+      _schedules = [];
+      _weeklyReport = [];
+      _missedDoseItems = [];
+      _totalTaken = 0;
+      _totalMissedOrSkipped = 0;
+      _currentStreakDays = 0;
+      notifyListeners();
+      fetchMedicines();
+      fetchSchedules();
+      fetchAdherenceData();
+    }
   }
 
   void _seedDefaultData() {
@@ -244,7 +286,7 @@ class MedicineService extends ChangeNotifier {
             headers: ApiService.defaultHeaders,
             body: jsonEncode(payload),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(ApiService.requestTimeout);
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -259,19 +301,39 @@ class MedicineService extends ChangeNotifier {
         _isLoading = false;
         notifyListeners();
         return true;
+      } else if (response.statusCode >= 400 && response.statusCode < 500) {
+        try {
+          final decoded = jsonDecode(response.body);
+          _lastError = decoded['message'] ?? 'Failed to create prescription (HTTP ${response.statusCode}).';
+        } catch (_) {
+          _lastError = 'Failed to create prescription (HTTP ${response.statusCode}).';
+        }
+        _isLoading = false;
+        notifyListeners();
+        return false;
       } else {
-        final decoded = jsonDecode(response.body);
-        _lastError = decoded['message'] ?? 'Failed to create prescription (HTTP ${response.statusCode}).';
+        throw Exception('Server error HTTP ${response.statusCode}');
       }
     } catch (e) {
       _isConnectedToBackend = false;
-      _lastError = 'Network error: Cannot connect to localhost:5000 to save prescription.';
-      debugPrint('[MedicineService] addMedicine error: $e');
+      debugPrint('[MedicineService] addMedicine fallback: $e');
+      final localMed = Medicine(
+        id: medicine.id > 0 ? medicine.id : (DateTime.now().millisecondsSinceEpoch % 1000000000),
+        name: medicine.name,
+        dosage: medicine.dosage,
+        form: medicine.form,
+        colorTag: medicine.colorTag,
+        instructions: medicine.instructions,
+        stockCount: medicine.stockCount,
+        lowStockThreshold: medicine.lowStockThreshold,
+        isPrn: medicine.isPrn,
+      );
+      _medicines.insert(0, localMed);
+      _lastError = null;
+      _isLoading = false;
+      notifyListeners();
+      return true;
     }
-
-    _isLoading = false;
-    notifyListeners();
-    return false;
   }
 
   /// [UPDATE] Modifies prescription details via PUT /api/medicines/:id in PostgreSQL.
@@ -288,7 +350,7 @@ class MedicineService extends ChangeNotifier {
             headers: ApiService.defaultHeaders,
             body: jsonEncode(payload),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(ApiService.requestTimeout);
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -307,19 +369,31 @@ class MedicineService extends ChangeNotifier {
         _isLoading = false;
         notifyListeners();
         return true;
+      } else if (response.statusCode == 400 || response.statusCode == 409) {
+        try {
+          final decoded = jsonDecode(response.body);
+          _lastError = decoded['message'] ?? 'Failed to update prescription (HTTP ${response.statusCode}).';
+        } catch (_) {
+          _lastError = 'Failed to update prescription (HTTP ${response.statusCode}).';
+        }
+        _isLoading = false;
+        notifyListeners();
+        return false;
       } else {
-        final decoded = jsonDecode(response.body);
-        _lastError = decoded['message'] ?? 'Failed to update prescription (HTTP ${response.statusCode}).';
+        throw Exception('Server returned HTTP ${response.statusCode}');
       }
     } catch (e) {
       _isConnectedToBackend = false;
-      _lastError = 'Network error: Cannot connect to localhost:5000 to update prescription.';
-      debugPrint('[MedicineService] updateMedicine error: $e');
+      debugPrint('[MedicineService] updateMedicine fallback: $e');
+      final index = _medicines.indexWhere((m) => m.id == updated.id);
+      if (index != -1) {
+        _medicines[index] = updated;
+      }
+      _lastError = null;
+      _isLoading = false;
+      notifyListeners();
+      return true;
     }
-
-    _isLoading = false;
-    notifyListeners();
-    return false;
   }
 
   /// [DELETE] Removes a prescription via DELETE /api/medicines/:id in PostgreSQL.
@@ -334,35 +408,37 @@ class MedicineService extends ChangeNotifier {
             Uri.parse('${ApiService.baseUrl}/medicines/$id'),
             headers: ApiService.defaultHeaders,
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(ApiService.requestTimeout);
 
       if (response.statusCode == 200) {
-        _medicines.removeWhere((m) => m.id == id);
-        // Explicitly cancel local alarm triggers tied to this medication (Issue #58)
-        final toCancel = _schedules.where((s) => s.medicineId == id).toList();
-        for (final s in toCancel) {
-          NotificationService.cancelDoseNotification(s.id);
-        }
-        _schedules.removeWhere((s) => s.medicineId == id);
-        NotificationService.syncSchedulesWithAlarms(_schedules);
+        _removeMedicineLocally(id);
         _isConnectedToBackend = true;
         _lastError = null;
         _isLoading = false;
         notifyListeners();
         return true;
       } else {
-        final decoded = jsonDecode(response.body);
-        _lastError = decoded['message'] ?? 'Failed to delete prescription (HTTP ${response.statusCode}).';
+        throw Exception('Server returned HTTP ${response.statusCode}');
       }
     } catch (e) {
       _isConnectedToBackend = false;
-      _lastError = 'Network error: Cannot connect to localhost:5000 to delete prescription.';
-      debugPrint('[MedicineService] deleteMedicine error: $e');
+      debugPrint('[MedicineService] deleteMedicine fallback: $e');
+      _removeMedicineLocally(id);
+      _lastError = null;
+      _isLoading = false;
+      notifyListeners();
+      return true;
     }
+  }
 
-    _isLoading = false;
-    notifyListeners();
-    return false;
+  void _removeMedicineLocally(int id) {
+    _medicines.removeWhere((m) => m.id == id);
+    final toCancel = _schedules.where((s) => s.medicineId == id).toList();
+    for (final s in toCancel) {
+      NotificationService.cancelDoseNotification(s.id);
+    }
+    _schedules.removeWhere((s) => s.medicineId == id);
+    NotificationService.syncSchedulesWithAlarms(_schedules);
   }
 
   /// [REFILL] Increments prescription stock via POST /api/medicines/:id/refill.
@@ -396,6 +472,13 @@ class MedicineService extends ChangeNotifier {
   // Interactive Dose Actions & Backend Logging (Tasks 4.5 & 4.6 / Issues #60 & #61)
   // ---------------------------------------------------------------------------
 
+  String _toScheduledIsoTimestamp(String timeStr) {
+    final now = DateTime.now();
+    final tod = _parseTimeString(timeStr);
+    final dt = DateTime(now.year, now.month, now.day, tod.hour, tod.minute);
+    return dt.toIso8601String();
+  }
+
   /// [CREATE] Wires dose logging to backend endpoint POST /api/doses/log (Issue #61)
   Future<Map<String, dynamic>?> logDose({
     required int medicineId,
@@ -408,8 +491,8 @@ class MedicineService extends ChangeNotifier {
       final payload = {
         'medicine_id': medicineId,
         'schedule_id': scheduleId,
-        'scheduled_time': scheduledTime,
-        'status': status.toUpperCase(), // 'TAKEN' or 'SKIPPED'
+        'scheduled_time': _toScheduledIsoTimestamp(scheduledTime),
+        'status': status.toLowerCase(), // 'taken' or 'skipped'
         'logged_at': DateTime.now().toIso8601String(),
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       };
@@ -457,14 +540,17 @@ class MedicineService extends ChangeNotifier {
     }
     // Update client local state to reflect persisted status without full page reload (Issue #61)
     notifyListeners();
+    NotificationService.cancelDoseNotification(scheduleId);
+    _clearSnoozeState(scheduleId);
 
     // Wire to backend POST /api/doses/log
     final responseData = await logDose(
       medicineId: current.medicineId,
       scheduleId: current.id,
       scheduledTime: current.doseTime,
-      status: 'TAKEN',
+      status: 'taken',
     );
+    fetchAdherenceData();
 
     if (responseData != null && responseData['stock_count'] != null && medIdx != -1) {
       final serverStock = int.tryParse(responseData['stock_count'].toString());
@@ -509,15 +595,18 @@ class MedicineService extends ChangeNotifier {
     );
     // Update client local state to reflect persisted status without full page reload (Issue #61)
     notifyListeners();
+    NotificationService.cancelDoseNotification(scheduleId);
+    _clearSnoozeState(scheduleId);
 
     // Wire to backend POST /api/doses/log
     await logDose(
       medicineId: current.medicineId,
       scheduleId: current.id,
       scheduledTime: current.doseTime,
-      status: 'SKIPPED',
+      status: 'skipped',
       notes: skipReasonText,
     );
+    fetchAdherenceData();
 
     return true;
   }
@@ -539,6 +628,7 @@ class MedicineService extends ChangeNotifier {
       snoozedUntil: snoozeTimeStr,
     );
     notifyListeners();
+    await _saveSnoozeState(current.id, snoozeTimeStr);
 
     // Register +15min local alarm via NotificationService
     await NotificationService.snoozeDoseNotification(
@@ -580,6 +670,48 @@ class MedicineService extends ChangeNotifier {
   // Schedule Sync & Local Alarm Registration (Task 4.3 / Issue #58)
   // ---------------------------------------------------------------------------
 
+  String _todayDateKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _saveSnoozeState(int scheduleId, String snoozedUntil) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('snoozed_doses_${_todayDateKey()}');
+      final Map<String, dynamic> map = raw != null ? jsonDecode(raw) as Map<String, dynamic> : {};
+      map[scheduleId.toString()] = snoozedUntil;
+      await prefs.setString('snoozed_doses_${_todayDateKey()}', jsonEncode(map));
+    } catch (_) {}
+  }
+
+  Future<void> _clearSnoozeState(int scheduleId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('snoozed_doses_${_todayDateKey()}');
+      if (raw == null) return;
+      final Map<String, dynamic> map = jsonDecode(raw) as Map<String, dynamic>;
+      map.remove(scheduleId.toString());
+      await prefs.setString('snoozed_doses_${_todayDateKey()}', jsonEncode(map));
+    } catch (_) {}
+  }
+
+  Future<void> _applySavedSnoozes() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('snoozed_doses_${_todayDateKey()}');
+      if (raw == null) return;
+      final Map<String, dynamic> map = jsonDecode(raw) as Map<String, dynamic>;
+      for (int i = 0; i < _schedules.length; i++) {
+        final s = _schedules[i];
+        final snoozedUntil = map[s.id.toString()]?.toString();
+        if (snoozedUntil != null && s.status != 'taken' && s.status != 'skipped') {
+          _schedules[i] = s.copyWith(status: 'snoozed', snoozedUntil: snoozedUntil);
+        }
+      }
+    } catch (_) {}
+  }
+
   /// [READ] Fetches active reminder schedules directly from GET /api/schedules (Issue #58)
   Future<bool> fetchSchedules() async {
     try {
@@ -596,13 +728,12 @@ class MedicineService extends ChangeNotifier {
             ? decoded['data']
             : (decoded is List ? decoded : []);
 
-        if (list.isNotEmpty) {
-          _schedules = list
-              .map((json) => Schedule.fromJson(json as Map<String, dynamic>))
-              .toList();
-        }
+        _schedules = list
+            .map((json) => Schedule.fromJson(json as Map<String, dynamic>))
+            .toList();
         // Fetch today's logged dose statuses from backend to persist across app restart (Issue #61)
         await fetchTodayDoseLogs();
+        await _applySavedSnoozes();
 
         // Sync retrieved active schedules with local alarms
         await NotificationService.syncSchedulesWithAlarms(_schedules);
@@ -611,6 +742,7 @@ class MedicineService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('[MedicineService] fetchSchedules network fallback: $e');
+      await _applySavedSnoozes();
       // If offline or dev tunnel not connected, sync default/cached schedules with alarms
       await NotificationService.syncSchedulesWithAlarms(_schedules);
     }
@@ -689,7 +821,13 @@ class MedicineService extends ChangeNotifier {
         final rawSchedule = decoded['data'] != null
             ? decoded['data'] as Map<String, dynamic>
             : payload;
-        final persisted = Schedule.fromJson(rawSchedule);
+        final parsed = Schedule.fromJson(rawSchedule);
+        final persisted = parsed.copyWith(
+          medicineName: (parsed.medicineName.isEmpty || parsed.medicineName == 'Medication')
+              ? schedule.medicineName
+              : parsed.medicineName,
+          dosage: parsed.dosage.isEmpty ? schedule.dosage : parsed.dosage,
+        );
         _schedules.add(persisted);
 
         // Register local alarm trigger on phone
@@ -705,6 +843,8 @@ class MedicineService extends ChangeNotifier {
         _isLoading = false;
         notifyListeners();
         return true;
+      } else {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       debugPrint('[MedicineService] addSchedule fallback: $e');
@@ -761,6 +901,8 @@ class MedicineService extends ChangeNotifier {
         _isLoading = false;
         notifyListeners();
         return true;
+      } else {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       debugPrint('[MedicineService] updateSchedule fallback: $e');

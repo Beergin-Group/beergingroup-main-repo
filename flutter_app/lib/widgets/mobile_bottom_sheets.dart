@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/medicine.dart';
+import '../models/schedule.dart';
 
 /// Touch-Friendly Mobile Bottom Sheets (Task 3.6 / Issue #45)
 /// Converts dialogs to ergonomic smartphone bottom sheets with WCAG 48x48 touch targets.
@@ -95,7 +96,7 @@ class _MobileAddEditSheetContentState extends State<_MobileAddEditSheetContent> 
       final clean = hex.replaceAll('#', '');
       return Color(int.parse('FF$clean', radix: 16));
     } catch (_) {
-      return const Color(0xFF0D9488);
+      return const Color(0xFF2563EB);
     }
   }
 
@@ -144,10 +145,10 @@ class _MobileAddEditSheetContentState extends State<_MobileAddEditSheetContent> 
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0D9488).withOpacity(0.12),
+                          color: const Color(0xFF2563EB).withOpacity(0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.medication_rounded, color: Color(0xFF0D9488), size: 22),
+                        child: const Icon(Icons.medication_rounded, color: Color(0xFF2563EB), size: 22),
                       ),
                       const SizedBox(width: 10),
                       Text(
@@ -293,7 +294,7 @@ class _MobileAddEditSheetContentState extends State<_MobileAddEditSheetContent> 
                 title: const Text('As-Needed (PRN)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                 subtitle: const Text('No strict daily time required', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                 value: _isPrn,
-                activeColor: const Color(0xFF0D9488),
+                activeColor: const Color(0xFF2563EB),
                 contentPadding: EdgeInsets.zero,
                 onChanged: (val) => setState(() => _isPrn = val),
               ),
@@ -316,7 +317,7 @@ class _MobileAddEditSheetContentState extends State<_MobileAddEditSheetContent> 
                         color: c,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: isSelected ? const Color(0xFF0F172A) : Colors.transparent,
+                          color: isSelected ? const Color(0xFFE2E8F0) : Colors.transparent,
                           width: 2.5,
                         ),
                       ),
@@ -340,7 +341,7 @@ class _MobileAddEditSheetContentState extends State<_MobileAddEditSheetContent> 
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF2563EB),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -440,5 +441,173 @@ Future<void> showMobileDeleteConfirmationSheet({
         ],
       ),
     ),
+  );
+}
+
+Future<void> showMobileAddScheduleSheet({
+  required BuildContext context,
+  required List<Medicine> medicines,
+  required Function(Schedule) onSave,
+}) async {
+  Medicine? selectedMedicine = medicines.isNotEmpty ? medicines.first : null;
+  TimeOfDay selectedTime = const TimeOfDay(hour: 8, minute: 0);
+
+  String formatTimeOfDay(TimeOfDay t) {
+    final hour = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+    final minute = t.minute.toString().padLeft(2, '0');
+    final period = t.period == DayPeriod.am ? 'AM' : 'PM';
+    return '${hour.toString().padLeft(2, '0')}:$minute $period';
+  }
+
+  await showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF334155),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Add Dose Schedule',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (medicines.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'No medicines found. Please add a medicine first before creating a schedule.',
+                        style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+                      ),
+                    )
+                  else ...[
+                    DropdownButtonFormField<Medicine>(
+                      value: selectedMedicine,
+                      dropdownColor: Colors.white,
+                      style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: 'Select Medicine',
+                        labelStyle: const TextStyle(color: Color(0xFF64748B)),
+                        filled: true,
+                        fillColor: const Color(0xFFF1F5F9),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                      ),
+                      items: medicines.map((m) {
+                        return DropdownMenuItem<Medicine>(
+                          value: m,
+                          child: Text('${m.name} (${m.dosage})'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setSheetState(() => selectedMedicine = val);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: ctx,
+                          initialTime: selectedTime,
+                        );
+                        if (picked != null) {
+                          setSheetState(() => selectedTime = picked);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Dose Time',
+                              style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+                            ),
+                            Text(
+                              formatTimeOfDay(selectedTime),
+                              style: const TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: selectedMedicine == null
+                            ? null
+                            : () {
+                                final med = selectedMedicine!;
+                                final newSchedule = Schedule(
+                                  id: DateTime.now().millisecondsSinceEpoch % 1000000000,
+                                  medicineId: med.id,
+                                  medicineName: med.name,
+                                  dosage: med.dosage,
+                                  doseTime: formatTimeOfDay(selectedTime),
+                                  status: 'pending',
+                                );
+                                Navigator.of(ctx).pop();
+                                onSave(newSchedule);
+                              },
+                        child: const Text(
+                          'Save Schedule',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
   );
 }

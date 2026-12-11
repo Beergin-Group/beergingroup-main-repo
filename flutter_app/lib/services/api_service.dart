@@ -30,11 +30,11 @@ class ApiService {
   static const String defaultAndroidEmulatorUrl = 'http://10.0.2.2:5000/api';
   
   // Default fallback Dev Tunnel pattern (VS Code Port 5000 Public Forward)
-  static const String defaultDevTunnelUrl = 'https://mediremind-tunnel.devtunnels.ms/api';
+  static const String defaultDevTunnelUrl = 'https://1891xrrd-5000.asse.devtunnels.ms/api';
 
   static String? _customBaseUrl;
   static String? authToken;
-  static const Duration requestTimeout = Duration(seconds: 8);
+  static const Duration requestTimeout = Duration(seconds: 20);
 
   /// Initializes persistent API configuration from SharedPreferences
   static Future<void> initialize() async {
@@ -191,6 +191,31 @@ class ApiService {
       throw ApiException('Unexpected network error: $e');
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Legacy Screen Convenience Helpers
+  // ---------------------------------------------------------------------------
+
+  static Future<dynamic> getAdherenceSummary() => get('/reports/adherence');
+
+  static Future<dynamic> getDependents() => get('/caregiver/dependents');
+
+  static Future<dynamic> getTodayDoses() => get('/doses/today');
+
+  static Future<dynamic> recordDose({
+    required int? scheduleId,
+    required int medicineId,
+    required String scheduledTime,
+    required String status,
+  }) =>
+      post('/doses/log', {
+        'schedule_id': scheduleId,
+        'medicine_id': medicineId,
+        'scheduled_time': scheduledTime,
+        'status': status,
+      });
+
+  static Future<dynamic> getMedicines() => get('/medicines');
 
   // ---------------------------------------------------------------------------
   // Connectivity & Health Diagnostics

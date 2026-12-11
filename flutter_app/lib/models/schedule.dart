@@ -23,12 +23,45 @@ class Schedule {
     this.snoozedUntil,
   });
 
+  static String _to24Hour(String timeStr) {
+    try {
+      final clean = timeStr.trim().toUpperCase();
+      final isPm = clean.contains('PM');
+      final isAm = clean.contains('AM');
+      final parts = clean.replaceAll('AM', '').replaceAll('PM', '').trim().split(':');
+      int hour = int.parse(parts[0]);
+      final int minute = int.parse(parts[1]);
+      if (isPm && hour < 12) hour += 12;
+      if (isAm && hour == 12) hour = 0;
+      return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      return '08:00';
+    }
+  }
+
+  static String _to12Hour(String timeStr) {
+    final clean = timeStr.trim();
+    if (clean.toUpperCase().contains('AM') || clean.toUpperCase().contains('PM')) {
+      return clean;
+    }
+    try {
+      final parts = clean.split(':');
+      int hour = int.parse(parts[0]);
+      final int minute = int.parse(parts[1]);
+      final period = hour >= 12 ? 'PM' : 'AM';
+      final h12 = hour % 12 == 0 ? 12 : hour % 12;
+      return '${h12.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')} $period';
+    } catch (_) {
+      return clean;
+    }
+  }
+
   factory Schedule.fromJson(Map<String, dynamic> json) {
     String time = '08:00 AM';
     if (json['dose_time'] != null && json['dose_time'].toString().isNotEmpty) {
-      time = json['dose_time'].toString();
+      time = _to12Hour(json['dose_time'].toString());
     } else if (json['dose_times'] is List && (json['dose_times'] as List).isNotEmpty) {
-      time = (json['dose_times'] as List).first.toString();
+      time = _to12Hour((json['dose_times'] as List).first.toString());
     }
 
     return Schedule(
@@ -52,6 +85,8 @@ class Schedule {
       'medicine_name': medicineName,
       'dosage': dosage,
       'dose_time': doseTime,
+      'dose_times': [_to24Hour(doseTime)],
+      'frequency_type': 'daily',
       'days': days,
       'status': status,
       'taken_at': takenAt,

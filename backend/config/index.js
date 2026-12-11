@@ -7,7 +7,7 @@ module.exports = {
   port: process.env.PORT || 5000,
   jwtSecret: process.env.JWT_SECRET || 'mediremind_secret_jwt_key_2026_beergin',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  dbType: process.env.DB_TYPE || 'auto', // 'postgres' | 'file' | 'auto'
+  dbType: process.env.DB_TYPE || 'postgres', // 'postgres' | 'file' | 'auto'
   pg: {
     user: process.env.PG_USER || 'postgres',
     password: process.env.PG_PASSWORD || 'postgres',

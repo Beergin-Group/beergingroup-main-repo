@@ -70,13 +70,37 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0D9488),
+              backgroundColor: const Color(0xFF2563EB),
               foregroundColor: Colors.white,
             ),
             onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: ctx,
+                builder: (confirmCtx) => AlertDialog(
+                  title: const Text('Confirm URL Change'),
+                  content: const Text(
+                    'Changing the server URL may cause you to lose connection to the server if the new URL is unreachable. Do you want to continue?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(confirmCtx).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.of(confirmCtx).pop(true),
+                      child: const Text('Yes, Save'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true) return;
               await ApiService.setCustomBaseUrl(controller.text);
               if (mounted) setState(() {});
-              Navigator.of(ctx).pop();
+              if (ctx.mounted) Navigator.of(ctx).pop();
               _testPing();
             },
             child: const Text('Save & Test'),
@@ -92,7 +116,7 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
     final user = authService.currentUser;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text(
           'Profile & Settings',
@@ -106,15 +130,15 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFBFDBFE)),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 28,
-                  backgroundColor: const Color(0xFF0D9488),
+                  backgroundColor: const Color(0xFF2563EB),
                   child: Text(
                     user != null && user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
@@ -138,7 +162,7 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: user?.isCaregiver ?? false ? const Color(0xFFEDE9FE) : const Color(0xFFCCFBF1),
+                          color: user?.isCaregiver ?? false ? const Color(0xFFEDE9FE) : const Color(0xFF1E3A8A),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -146,45 +170,12 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: user?.isCaregiver ?? false ? const Color(0xFF7C3AED) : const Color(0xFF0D9488),
+                            color: user?.isCaregiver ?? false ? const Color(0xFF7C3AED) : const Color(0xFF2563EB),
                           ),
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Role Switcher for Evaluation
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Active Role:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF334155))),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Patient'),
-                      selected: user?.role == 'patient',
-                      onSelected: (_) => authService.switchRole('patient'),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('Caregiver'),
-                      selected: user?.role == 'caregiver',
-                      onSelected: (_) => authService.switchRole('caregiver'),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -202,9 +193,9 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
               ),
               child: Row(
                 children: [
@@ -238,9 +229,9 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFBFDBFE)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,7 +241,7 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.wifi_tethering_rounded, size: 18, color: Color(0xFF0D9488)),
+                        Icon(Icons.wifi_tethering_rounded, size: 18, color: Color(0xFF2563EB)),
                         SizedBox(width: 8),
                         Text('Dev Tunnel API Endpoint', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       ],
@@ -281,7 +272,7 @@ class _MobileProfileScreenState extends State<MobileProfileScreen> {
                           : const Icon(Icons.network_ping_rounded, size: 16),
                       label: const Text('Test Connection', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),

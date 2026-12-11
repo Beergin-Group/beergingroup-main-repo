@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/schedule.dart';
@@ -17,15 +18,50 @@ class MobileTodayScreen extends StatefulWidget {
 
 class _MobileTodayScreenState extends State<MobileTodayScreen> {
   int? _loadingScheduleId;
+  final Set<int> _hiddenTakenIds = {};
+  Timer? _clockTimer;
 
   @override
   void initState() {
     super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.promptPermissionDialogIfNeeded(context);
       final medService = context.read<MedicineService>();
       medService.fetchSchedules();
     });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
+  }
+
+  bool _isDoseTimeReached(Schedule schedule) {
+    final targetStr = (schedule.status == 'snoozed' &&
+            schedule.snoozedUntil != null &&
+            schedule.snoozedUntil!.isNotEmpty)
+        ? schedule.snoozedUntil!
+        : schedule.doseTime;
+    try {
+      final clean = targetStr.trim().toUpperCase();
+      final isPm = clean.contains('PM');
+      final isAm = clean.contains('AM');
+      final parts = clean.replaceAll('AM', '').replaceAll('PM', '').trim().split(':');
+      int hour = int.parse(parts[0]);
+      final int minute = int.parse(parts[1]);
+      if (isPm && hour < 12) hour += 12;
+      if (isAm && hour == 12) hour = 0;
+
+      final now = DateTime.now();
+      final target = DateTime(now.year, now.month, now.day, hour, minute);
+      return !now.isBefore(target);
+    } catch (_) {
+      return true;
+    }
   }
 
   @override
@@ -35,7 +71,7 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
     final user = authService.currentUser;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,19 +88,66 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.notifications_active_rounded, color: Color(0xFF0D9488), size: 22),
-            tooltip: 'Trigger Test Dose Notification (Task 4.1)',
-            onPressed: () async {
-              await NotificationService.showTestDoseReminder();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('🔔 Test notification sent to device notification shade!'),
-                    backgroundColor: Color(0xFF0D9488),
-                    duration: Duration(seconds: 3),
+            icon: const Icon(Icons.notifications_active_rounded, color: Color(0xFF2563EB), size: 22),
+            tooltip: 'Notifications',
+            onPressed: () {
+              final pending = medService.schedules.where((s) => s.status == 'pending').toList();
+              final lowStock = medService.medicines.where((m) => m.isLowStock).toList();
+              showModalBottomSheet(
+                context: context,
+                backgroundColor: Colors.white,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                builder: (ctx) => Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Notifications',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 12),
+                      if (pending.isEmpty && lowStock.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            'No new notifications right now.',
+                            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                          ),
+                        )
+                      else ...[
+                        ...pending.map((s) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.alarm_rounded, color: Color(0xFF38BDF8)),
+                              title: Text(
+                                'Upcoming Dose: ${s.medicineName} (${s.dosage})',
+                                style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w600, fontSize: 14),
+                              ),
+                              subtitle: Text(
+                                'Scheduled at ${s.doseTime}',
+                                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                              ),
+                            )),
+                        ...lowStock.map((m) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B)),
+                              title: Text(
+                                'Low Stock Alert: ${m.name}',
+                                style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w600, fontSize: 14),
+                              ),
+                              subtitle: Text(
+                                'Only ${m.stockCount} left (threshold: ${m.lowStockThreshold})',
+                                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                              ),
+                            )),
+                      ],
+                    ],
                   ),
-                );
-              }
+                ),
+              );
             },
           ),
           InkWell(
@@ -78,16 +161,16 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFCCFBF1),
+                color: const Color(0xFF1E3A8A),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.pie_chart_rounded, size: 14, color: Color(0xFF0D9488)),
+                  const Icon(Icons.pie_chart_rounded, size: 14, color: Color(0xFF2563EB)),
                   const SizedBox(width: 4),
                   Text(
                     '${medService.overallAdherenceRate.toStringAsFixed(0)}%',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF0D9488)),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF2563EB)),
                   ),
                 ],
               ),
@@ -96,7 +179,7 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
         ],
       ),
       body: RefreshIndicator(
-        color: const Color(0xFF0D9488),
+        color: const Color(0xFF2563EB),
         onRefresh: () async {
           await medService.fetchMedicines();
           await medService.fetchSchedules();
@@ -108,17 +191,17 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _buildMetric('Pending', medService.pendingDoses.toString(), const Color(0xFFF59E0B)),
-                  Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                  Container(width: 1, height: 28, color: const Color(0xFF1E293B)),
                   _buildMetric('Taken', medService.takenDoses.toString(), const Color(0xFF10B981)),
-                  Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                  Container(width: 1, height: 28, color: const Color(0xFF1E293B)),
                   _buildMetric('Skipped', medService.skippedDoses.toString(), const Color(0xFFEF4444)),
                 ],
               ),
@@ -156,14 +239,14 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
             ),
             const SizedBox(height: 12),
 
-            if (medService.schedules.isEmpty)
+            if (medService.schedules.where((s) => !_hiddenTakenIds.contains(s.id)).isEmpty)
               const EmptyStateWidget(
                 icon: Icons.event_available_rounded,
                 title: 'No medications scheduled for today',
                 subtitle: 'All your planned doses have been taken, or no reminder schedules are active for today.',
               )
             else
-              ...medService.schedules.map((schedule) {
+              ...medService.schedules.where((s) => !_hiddenTakenIds.contains(s.id)).map((schedule) {
                 final isTaken = schedule.status == 'taken';
                 final isSkipped = schedule.status == 'skipped';
                 final isSnoozed = schedule.status == 'snoozed';
@@ -176,14 +259,14 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                         ? const Color(0xFFFECACA)
                         : isSnoozed
                             ? const Color(0xFFFDE68A)
-                            : const Color(0xFFE2E8F0);
+                            : const Color(0xFF1E293B);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: borderColor, width: isCompleted || isSnoozed ? 1.5 : 1),
                     boxShadow: [
                       BoxShadow(
@@ -207,7 +290,7 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.access_time_filled, size: 12, color: Color(0xFF0D9488)),
+                                const Icon(Icons.access_time_filled, size: 12, color: Color(0xFF2563EB)),
                                 const SizedBox(width: 6),
                                 Text(
                                   schedule.doseTime,
@@ -351,9 +434,9 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                         Container(
                           height: 48,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: const Color(0xFFBFDBFE)),
                           ),
                           child: const Center(
                             child: Row(
@@ -364,7 +447,7 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                                   height: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2.2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0D9488)),
+                                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
                                   ),
                                 ),
                                 SizedBox(width: 10),
@@ -374,6 +457,34 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                                 ),
                               ],
                             ),
+                          ),
+                        )
+                      else if (!_isDoseTimeReached(schedule))
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFBFDBFE)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.schedule_rounded, size: 16, color: Color(0xFF2563EB)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  schedule.status == 'snoozed' && schedule.snoozedUntil != null
+                                      ? 'Snoozed • Buttons available at ${schedule.snoozedUntil}'
+                                      : 'Upcoming • Buttons available at ${schedule.doseTime}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       else
@@ -461,6 +572,11 @@ class _MobileTodayScreenState extends State<MobileTodayScreen> {
                                   onPressed: () async {
                                     setState(() => _loadingScheduleId = schedule.id);
                                     await medService.markDoseTaken(schedule.id);
+                                    Timer(const Duration(seconds: 12), () {
+                                      if (mounted) {
+                                        setState(() => _hiddenTakenIds.add(schedule.id));
+                                      }
+                                    });
                                     if (mounted) {
                                       setState(() => _loadingScheduleId = null);
                                       final lowStockMsg = medService.getLowStockWarningMessage(schedule.medicineId);

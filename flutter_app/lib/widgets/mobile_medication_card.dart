@@ -22,7 +22,7 @@ class MobileMedicationCard extends StatelessWidget {
       final clean = hex.replaceAll('#', '');
       return Color(int.parse('FF$clean', radix: 16));
     } catch (_) {
-      return const Color(0xFF0D9488);
+      return const Color(0xFF2563EB);
     }
   }
 
@@ -34,10 +34,10 @@ class MobileMedicationCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isLow ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0),
+          color: isLow ? const Color(0xFFFCA5A5) : const Color(0xFF1E293B),
           width: isLow ? 1.5 : 1,
         ),
         boxShadow: [
@@ -150,14 +150,14 @@ class MobileMedicationCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 medicine.instructions,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.3),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.3),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
 
             const SizedBox(height: 14),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            const Divider(height: 1, color: Color(0xFFBFDBFE)),
             const SizedBox(height: 12),
 
             // Stock Inventory Bar & Quick Refill Button
@@ -191,7 +191,7 @@ class MobileMedicationCard extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: medicine.stockRatio,
                           minHeight: 5,
-                          backgroundColor: const Color(0xFFE2E8F0),
+                          backgroundColor: const Color(0xFF1E293B),
                           valueColor: AlwaysStoppedAnimation<Color>(
                             isLow ? const Color(0xFFEF4444) : themeColor,
                           ),
@@ -208,7 +208,7 @@ class MobileMedicationCard extends StatelessWidget {
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('+30 Refill', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D9488),
+                      backgroundColor: const Color(0xFF2563EB),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
